@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # АСУ «ПУТЁВКА» — сервер на Linux: установка, обновление и удаление одной командой.
 #
-# Установить или обновить до последней версии:
-#   curl -fsSL https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | sudo bash
+# Установить или обновить до последней версии — под root (на чистом Debian и Ubuntu, в том числе
+# в контейнере Proxmox, sudo и curl не нужны: wget там есть, остальное установщик поставит сам):
+#   wget -nv -O- https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | bash
+#
+# Нет wget, есть curl (Rocky, AlmaLinux, РЕД ОС):
+#   curl -fsSL https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | bash
+# Вошли не под root — «| sudo bash» вместо «| bash»; нет sudo — сначала «su -».
 #
 # Ключи пишутся после «bash -s --», например:
-#   curl -fsSL https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | sudo bash -s -- --port 8090
+#   wget -nv -O- https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | bash -s -- --port 8090
 #
 #   --port N           порт (по умолчанию 8080; при обновлении остаётся прежний)
 #   --dir ПАПКА        папка программы (по умолчанию /opt/putevka; при обновлении — прежняя)
@@ -30,7 +35,7 @@ UNIT="/etc/systemd/system/putevka.service"
 ENV_FILE="/etc/putevka.env"
 BACKUP_ROOT="/var/backups/putevka"
 DEFAULT_DIR="/opt/putevka"
-INSTALL_CMD="curl -fsSL ${RAW}/install.sh | sudo bash"
+GET="" SU="" INSTALL_CMD=""
 
 PORT_ARG="" DIR_ARG="" VERSION_ARG="" SOURCE_ARG="" FIREWALL=1 MODE=install PURGE=0
 APP_DIR="" PORT="" TAG="" OLD_DIR="" OLD_PORT="" OLD_VER="" UPGRADE=0 BK="" WORK="" SRC="" PY="" SCHEME=http
@@ -44,6 +49,14 @@ warn() { printf '  %s!%s %s\n' "$Y" "$N" "$*" >&2; }
 die()  { printf '\n%sОшибка:%s %s\n' "$R$B" "$N" "$*" >&2; exit 1; }
 cleanup() { [ -n "$WORK" ] && rm -rf "$WORK"; return 0; }
 on_err() { printf '\n%sУстановка прервана%s (строка %s). Повторите команду; если ошибка повторится — пришлите этот вывод.\n' "$R$B" "$N" "$1" >&2; }
+
+# Подсказки (обновить, удалить, ключи) — той же командой, какой запускают: чем скачать (wget или curl)
+# и нужен ли sudo. Под root без sudo команда «… | sudo bash» на чистой системе не работает (sudo там нет).
+set_install_cmd() {
+	if command -v wget >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then GET="wget -nv -O-"; else GET="curl -fsSL"; fi
+	if [ "$(id -u)" -eq 0 ] && [ -z "${SUDO_USER:-}" ]; then SU=""; else SU="sudo "; fi
+	INSTALL_CMD="$GET $RAW/install.sh | ${SU}bash"
+}
 
 usage() {
 	cat <<EOF
@@ -86,11 +99,14 @@ parse_args() {
 
 need_root() {
 	[ "$(id -u)" -eq 0 ] && return 0
-	# запуск файлом (bash install.sh) — перезапускаемся через sudo; из «curl | bash» так нельзя
-	if [ -f "$0" ] && grep -q 'АСУ «ПУТЁВКА» — сервер на Linux' "$0" 2>/dev/null && command -v sudo >/dev/null 2>&1; then
-		exec sudo bash "$0" "$@"
+	if command -v sudo >/dev/null 2>&1; then
+		# запуск файлом (bash install.sh) — перезапускаемся через sudo; из «… | bash» так нельзя
+		if [ -f "$0" ] && grep -q 'АСУ «ПУТЁВКА» — сервер на Linux' "$0" 2>/dev/null; then
+			exec sudo bash "$0" "$@"
+		fi
+		die "нужны права администратора. Запустите так: $GET $RAW/install.sh | sudo bash"
 	fi
-	die "нужны права администратора. Запустите так: $INSTALL_CMD"
+	die "нужны права администратора, а sudo в системе нет. Войдите под root (команда «su -», нужен пароль root) и запустите: $GET $RAW/install.sh | bash"
 }
 
 check_system() {
@@ -307,7 +323,7 @@ setup_venv() {
 		note "ставлю зависимости (FastAPI, Uvicorn, OpenPyXL)…"
 	fi
 	"$venv/bin/python" -m pip install --disable-pip-version-check --no-input -q -r "$SRC/requirements.txt" \
-		|| die "не удалось скачать зависимости Python с pypi.org. Если он недоступен, укажите зеркало: curl -fsSL $RAW/install.sh | sudo PIP_INDEX_URL=https://<зеркало>/simple bash"
+		|| die "не удалось скачать зависимости Python с pypi.org. Если он недоступен, укажите зеркало: $GET $RAW/install.sh | ${SU}PIP_INDEX_URL=https://<зеркало>/simple bash"
 	"$venv/bin/python" -c 'import fastapi, uvicorn, openpyxl' 2>/dev/null || die "зависимости Python поставились с ошибкой"
 	ok "окружение Python готово"
 }
@@ -584,6 +600,7 @@ uninstall() {
 }
 
 main() {
+	set_install_cmd
 	parse_args "$@"
 	need_root "$@"
 	trap cleanup EXIT
