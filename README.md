@@ -42,9 +42,26 @@
 
 Для работы с нескольких компьютеров: программа ставится на сервер, а пользователи открывают её в браузере.
 
+Войдите на сервер под **root** и выполните:
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | sudo bash
+wget -nv -O- https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | bash
 ```
+
+Команда работает на только что поставленном Debian и Ubuntu, в том числе в контейнере Proxmox: `wget` там уже есть, а `sudo` и `curl` не нужны.
+
+Если команда не прошла:
+
+- **`wget: command not found`** — в Rocky, AlmaLinux и РЕД ОС вместо него есть `curl`:
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | bash
+  ```
+- **нет ни `wget`, ни `curl`** — поставьте `wget` и повторите команду установки:
+  ```bash
+  apt-get update && apt-get install -y wget     # Debian, Ubuntu, Astra, ALT
+  dnf install -y wget                           # Rocky, AlmaLinux, РЕД ОС
+  ```
+- **вы вошли не под root** — допишите `sudo` перед `bash`: `… | sudo bash`. Если в ответ `sudo: command not found`, сначала войдите под root командой `su -` (спросит пароль root) и выполните команду установки без `sudo`.
 
 Установщик сам поставит Python (если его нет), скачает последний выпуск, создаст служебного пользователя `putevka` и службу `putevka`, запустит её и проверит, что сервер отвечает. В конце он покажет адрес, например `http://192.168.1.10:8080`.
 
@@ -57,7 +74,7 @@ curl -fsSL https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.
 Ключи пишутся после `bash -s --`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | sudo bash -s -- --port 8090
+wget -nv -O- https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | bash -s -- --port 8090
 ```
 
 | Ключ | Что делает |
