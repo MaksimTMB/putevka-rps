@@ -28,6 +28,11 @@ jobs:
           assert pathlib.Path("version.txt").read_text(encoding="utf-8").strip() == "8.5.8", "version.txt должен содержать 8.5.8"
           import server
           assert server.APP_VERSION == "v8.5.8", "server.APP_VERSION должен быть v8.5.8"
+          # v8.5.8: версия, зашитая в страницу, обязана совпадать с версией сервера — иначе
+          # после обновления у всех висит плашка «Страница устарела», которую F5 не убирает (промах 01.12).
+          _idx = pathlib.Path("static/index.html").read_text(encoding="utf-8")
+          assert "appVersion: 'v8.5.8'" in _idx, "static/index.html: appVersion должен быть 8.5.8 (сверяется с версией сервера)"
+          assert "<title>ПУТЁВКА v8.5.8" in _idx and "data-app-version>v8.5.8<" in _idx, "static/index.html: бейдж/заголовок версии страницы не 8.5.8"
 
           # 2. Проверка синтаксиса JavaScript клиента
           h = pathlib.Path("static/index.html").read_text(encoding="utf-8")
