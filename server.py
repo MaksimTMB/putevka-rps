@@ -10,9 +10,9 @@ import openpyxl
 from openpyxl.styles import Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-APP_VERSION = "v8.5.7"
+APP_VERSION = "v8.5.8"
 
-app = FastAPI(title="ПУТЁВКА v8.5.7 — Форма № 3 (ОКУД 0345001)")
+app = FastAPI(title="ПУТЁВКА v8.5.8 — Форма № 3 (ОКУД 0345001)")
 
 import sys
 if getattr(sys, "frozen", False):
@@ -3427,10 +3427,13 @@ def _start_backup_thread():
 # v8.1.2: запуск — СТРОГО в самом конце файла. Раньше этот блок стоял посередине, и при
 # запуске «python server.py» (серверная версия: systemd, Docker) всё, что ниже него,
 # не успевало подключиться: проверка обновлений и весь раздел «Документы» отвечали 404.
-# Адрес и порт — из окружения (PUTEVKA_HOST / PUTEVKA_PORT или PORT), по умолчанию как раньше.
+# Адрес и порт — из окружения (PUTEVKA_HOST / PUTEVKA_PORT или PORT). Дефолт адреса зависит от
+# системы (v8.5.8): Windows — программа на одном компьютере, только 127.0.0.1 (защита от «DNS
+# rebinding»); Linux — серверная установка, все адреса: при обновлении server.py на сервере со
+# старой ручной службой (без PUTEVKA_HOST) дефолт 127.0.0.1 (v8.1.2+) ронял сайт в 502 (01.12).
 if __name__ == "__main__":
-    import uvicorn
-    _host = os.environ.get("PUTEVKA_HOST") or "127.0.0.1"
+    import platform, uvicorn
+    _host = os.environ.get("PUTEVKA_HOST") or ("127.0.0.1" if platform.system() == "Windows" else "0.0.0.0")
     try:
         _port = int(os.environ.get("PUTEVKA_PORT") or os.environ.get("PORT") or 8080)
     except ValueError:
