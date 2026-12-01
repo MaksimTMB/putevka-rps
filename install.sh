@@ -278,6 +278,32 @@ detect_existing() {
 	return 0
 }
 
+stop_own_server() {
+	# v8.5.8: перед проверкой порта сами останавливаем прежний сервер «Путёвки»: не только
+	# службу $NAME, но и ЛЮБЫЕ службы и процессы, чьи команды указывают в папку приложения —
+	# запуск в обход установщика (nohup-скрипты, перезапуск после «Обновить», забытые старые
+	# службы вроде asu-waybills.service от ручных установок). Иначе проверка порта падает
+	# «порт уже занят» тем самым сервером, который мы пришли заменить.
+	local u p pids
+	for u in $(grep -rl "$APP_DIR" /etc/systemd/system/ --include='*.service' 2>/dev/null || true); do
+		systemctl stop "${u##*/}" >/dev/null 2>&1 || true
+	done
+	pids=""
+	for p in $(pgrep -f "$APP_DIR" 2>/dev/null || true); do
+		[ -r "/proc/$p/cmdline" ] || continue
+		if tr '\0' ' ' < "/proc/$p/cmdline" | grep -q "$APP_DIR"; then pids="$pids $p"; fi
+	done
+	if [ -n "${pids// /}" ]; then
+		kill $pids >/dev/null 2>&1 || true
+		sleep 1
+	fi
+	for p in $(pgrep -f "$APP_DIR" 2>/dev/null || true); do
+		[ -r "/proc/$p/cmdline" ] || continue
+		if tr '\0' ' ' < "/proc/$p/cmdline" | grep -q "$APP_DIR"; then kill -9 "$p" >/dev/null 2>&1 || true; fi
+	done
+	return 0
+}
+
 check_port() {
 	if [ "$PORT" = "$OLD_PORT" ] && systemctl is-active --quiet "$NAME"; then return 0; fi
 	if ! command -v ss >/dev/null 2>&1; then warn "нет утилиты ss — не проверил, свободен ли порт $PORT"; return 0; fi
@@ -525,6 +551,22 @@ summary() {
 	echo
 }
 
+disable_legacy_units() {
+	# v8.5.8: после успешного запуска выключаем (disable) ЗАБЫТЫЕ старые службы, указывающие
+	# в папку приложения: после перезагрузки они отвоёвывают порт у новой службы, и сервер
+	# молча падает. Файлы служб не удаляем — только отключаем.
+	local u
+	for u in $(grep -rl "$APP_DIR" /etc/systemd/system/ --include='*.service' 2>/dev/null || true); do
+		case "${u##*/}" in
+			"$NAME.service") continue ;;
+		esac
+		if systemctl disable --now "${u##*/}" >/dev/null 2>&1; then
+			ok "старая служба ${u##*/} выключена (её файл не удалён)"
+		fi
+	done
+	return 0
+}
+
 install_or_update() {
 	step "Система"
 	check_system
@@ -540,6 +582,7 @@ install_or_update() {
 	fi
 
 	step "Установка"
+	stop_own_server
 	check_port
 	backup_existing
 	setup_venv
@@ -561,6 +604,7 @@ install_or_update() {
 		die "сервер не ответил на порту $PORT. Журнал: journalctl -u $NAME -n 50"
 	fi
 	ok "служба $NAME запущена, сервер отвечает: $TAG"
+	disable_legacy_units
 	open_firewall
 	summary
 }
