@@ -10,9 +10,9 @@ import openpyxl
 from openpyxl.styles import Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-APP_VERSION = "v8.6.2"
+APP_VERSION = "v8.6.3"
 
-app = FastAPI(title="ПУТЁВКА v8.6.2 — Форма № 3 (ОКУД 0345001)")
+app = FastAPI(title="ПУТЁВКА v8.6.3 — Форма № 3 (ОКУД 0345001)")
 
 import sys
 if getattr(sys, "frozen", False):
@@ -2082,7 +2082,7 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
             receipt_profiles[pid] = receipt_profiles.get(pid, 0) + 1
     profile_id, how, scores = doc_match_profile(filename + "\n" + text, profiles)
     if not profile_id:
-        # v8.6.2: владелец по одному заголовку файла, если тело не дало уверенного совпадения
+        # v8.6.3: владелец по одному заголовку файла, если тело не дало уверенного совпадения
         profile_id, how, scores = doc_match_profile(name_text, profiles)
         if profile_id:
             how = "по заголовку файла"
@@ -3434,7 +3434,7 @@ def _start_backup_thread():
 # запуске «python server.py» (серверная версия: systemd, Docker) всё, что ниже него,
 # не успевало подключиться: проверка обновлений и весь раздел «Документы» отвечали 404.
 # Адрес и порт — из окружения (PUTEVKA_HOST / PUTEVKA_PORT или PORT). Дефолт адреса зависит от
-# системы (v8.6.2): Windows — программа на одном компьютере, только 127.0.0.1 (защита от «DNS
+# системы (v8.6.3): Windows — программа на одном компьютере, только 127.0.0.1 (защита от «DNS
 # rebinding»); Linux — серверная установка, все адреса: при обновлении server.py на сервере со
 # старой ручной службой (без PUTEVKA_HOST) дефолт 127.0.0.1 (v8.1.2+) ронял сайт в 502 (01.12).
 if __name__ == "__main__":
