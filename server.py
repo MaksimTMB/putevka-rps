@@ -2081,6 +2081,11 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
             r["profileId"] = pid
             receipt_profiles[pid] = receipt_profiles.get(pid, 0) + 1
     profile_id, how, scores = doc_match_profile(filename + "\n" + text, profiles)
+    if not profile_id:
+        # v8.6.0: владелец по одному заголовку файла, если тело не дало уверенного совпадения
+        profile_id, how, scores = doc_match_profile(name_text, profiles)
+        if profile_id:
+            how = "по заголовку файла"
     if fines:
         _fines_with_profiles(fines, profiles)
         owners = {pid for f in fines for pid in f.get("carProfileIds") or []}

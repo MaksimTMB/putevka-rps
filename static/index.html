@@ -8067,10 +8067,17 @@
           // v8.2.0: штрафы из постановления — сразу в реестр (машина по госномеру/СТС, водитель — по путевому листу)
           let finesAdded = 0;
           if (Array.isArray(data.fines) && data.fines.length) finesAdded = addFines(data.fines, 'document', doc.id).added;
-          // полис ОСАГО со сроком — подставим срок в карточку, если там пусто или срок старее
-          if (doc.kind === 'Страховка (ОСАГО, КАСКО)' && doc.validUntil && doc.profileId) {
+          // v8.6.0: срок действия — в карточку профиля по виду (ОСАГО/техосмотр/ВУ/медсправка), если пусто или старее
+          const dlField = docDeadlineField(doc.kind);
+          if (dlField && doc.validUntil && doc.profileId) {
             const pp = state.profiles.find(x => x.id === doc.profileId);
-            if (pp && (!pp.osagoUntil || pp.osagoUntil < doc.validUntil)) pp.osagoUntil = doc.validUntil;
+            if (pp && (!pp[dlField] || pp[dlField] < doc.validUntil)) { pp[dlField] = doc.validUntil; doc.deadlineApplied = true; }
+          }
+          // v8.6.0: чеки одного найденного водителя применяем сразу (без вопроса); несколько водителей — кнопкой
+          if (Array.isArray(data.receipts) && data.receipts.length && !doc.needsReview && doc.profileId
+              && data.receipts.every(r => !r.profileId || r.profileId === doc.profileId)) {
+            const n = await distributeReceiptsByDriver(data.receipts, doc.profileId);
+            if (n !== null) { doc.receiptsApplied = true; doc.receiptsCount = data.receipts.length; }
           }
           report.push({ file: file.name, doc, receipts: data.receipts || [], finesAdded });
         }
@@ -8143,6 +8150,11 @@
     }
 
     // ---------- Чеки из ведомости → путевые листы ----------
+    function docDeadlineField(kind) {
+      const m = { 'Водительское удостоверение': 'licenseValidUntil', 'Страховка (ОСАГО, КАСКО)': 'osagoUntil',
+                  'Техосмотр (диагностическая карта)': 'tehosmotrUntil', 'Медицинские документы': 'medUntil' };
+      return m[kind] || '';
+    }
     async function applyDocReceipts(storedName) {
       const doc = docsList().find(d => d.storedName === storedName);
       if (!doc) return;
