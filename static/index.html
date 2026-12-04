@@ -8455,6 +8455,18 @@
               Object.assign(d, c);
               d.type = { receipts: 'receipt', waybills: 'waybill' }[c.category] || 'document';
               delete d.needsReclassify;
+              // v8.6.0: повторный разбор тоже применяет: штрафы, срок в профиль, чеки одного найденного водителя
+              if (Array.isArray(data.fines) && data.fines.length) addFines(data.fines, 'document', d.id);
+              const dlF = docDeadlineField(d.kind);
+              if (dlF && d.validUntil && d.profileId) {
+                const pp = state.profiles.find(x => x.id === d.profileId);
+                if (pp && (!pp[dlF] || pp[dlF] < d.validUntil)) { pp[dlF] = d.validUntil; d.deadlineApplied = true; }
+              }
+              if (Array.isArray(data.receipts) && data.receipts.length && !d.needsReview && d.profileId
+                  && data.receipts.every(r => !r.profileId || r.profileId === d.profileId)) {
+                const n = await distributeReceiptsByDriver(data.receipts, d.profileId);
+                if (n !== null) { d.receiptsApplied = true; d.receiptsCount = data.receipts.length; }
+              }
               changed++;
             }
           } catch (e) {}
