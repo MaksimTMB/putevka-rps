@@ -2152,6 +2152,7 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
         "profileMatch": how,
         "year": year,
         "month": month,
+        "profileWhy": how,
         "validUntil": valid_until,
         "needsReview": bool(needs_review),
         "confidence": confidence,

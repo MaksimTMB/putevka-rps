@@ -7951,6 +7951,8 @@
           </div>
           <div class="dt-actions">
             ${d.category === 'receipts' && d.receiptsCount && !d.receiptsApplied ? `<button type="button" class="btn btn-primary btn-xs" onclick="applyDocReceipts('${id}')">Применить чеки</button>` : ''}
+            ${docDeadlineField(d.kind) && d.validUntil && d.profileId && !d.deadlineApplied ? `<button type="button" class="btn btn-primary btn-xs" onclick="applyDocDeadline('${id}')">Применить срок</button>` : ''}
+            ${d.receiptsApplied || d.deadlineApplied ? `<span class="dt-chip dt-chip-ok">применено</span>` : ''}
             ${d.needsReview ? `<button type="button" class="btn btn-soft btn-xs" onclick="confirmDocPlacement('${id}')" title="Раскладка верна — убрать отметку">Всё верно</button>` : ''}
             <button type="button" class="btn btn-secondary btn-xs" onclick="openDocProps('${id}')">Переложить</button>
             <button type="button" class="btn btn-secondary btn-xs" onclick="downloadStoredDocument('${id}')">Скачать</button>
@@ -8069,12 +8071,12 @@
           if (Array.isArray(data.fines) && data.fines.length) finesAdded = addFines(data.fines, 'document', doc.id).added;
           // v8.6.0: срок действия — в карточку профиля по виду (ОСАГО/техосмотр/ВУ/медсправка), если пусто или старее
           const dlField = docDeadlineField(doc.kind);
-          if (dlField && doc.validUntil && doc.profileId) {
+          if (dlField && doc.validUntil && doc.profileId && doc.profileWhy) {
             const pp = state.profiles.find(x => x.id === doc.profileId);
             if (pp && (!pp[dlField] || pp[dlField] < doc.validUntil)) { pp[dlField] = doc.validUntil; doc.deadlineApplied = true; }
           }
           // v8.6.0: чеки одного найденного водителя применяем сразу (без вопроса); несколько водителей — кнопкой
-          if (Array.isArray(data.receipts) && data.receipts.length && !doc.needsReview && doc.profileId
+          if (Array.isArray(data.receipts) && data.receipts.length && !doc.needsReview && doc.profileId && doc.profileWhy
               && data.receipts.every(r => !r.profileId || r.profileId === doc.profileId)) {
             const n = await distributeReceiptsByDriver(data.receipts, doc.profileId);
             if (n !== null) { doc.receiptsApplied = true; doc.receiptsCount = data.receipts.length; }
@@ -8150,6 +8152,16 @@
     }
 
     // ---------- Чеки из ведомости → путевые листы ----------
+    async function applyDocDeadline(storedName) {
+      const doc = docsList().find(d => d.storedName === storedName);
+      const f = doc && docDeadlineField(doc.kind);
+      if (!doc || !f || !doc.validUntil || !doc.profileId) { showToast('Нет срока или профиля для применения'); return; }
+      const pp = state.profiles.find(x => x.id === doc.profileId);
+      if (!pp) { showToast('Профиль не найден'); return; }
+      pp[f] = doc.validUntil; doc.deadlineApplied = true;
+      await saveAllState('Срок документа применён к профилю');
+      renderDocumentsBrowser();
+    }
     function docDeadlineField(kind) {
       const m = { 'Водительское удостоверение': 'licenseValidUntil', 'Страховка (ОСАГО, КАСКО)': 'osagoUntil',
                   'Техосмотр (диагностическая карта)': 'tehosmotrUntil', 'Медицинские документы': 'medUntil' };
@@ -8409,6 +8421,9 @@
         }
         if ((d.category === 'driver' || d.category === 'car') && kind) d.kind = kind;
         if ((d.category === 'driver' || d.category === 'car') && valid) d.validUntil = valid;
+        // v8.6.0: после переназначения срока/профиля — сразу применить срок
+        const dlF2 = docDeadlineField(d.kind);
+        if (dlF2 && d.validUntil && d.profileId) { const pp2 = state.profiles.find(x => x.id === d.profileId); if (pp2 && (!pp2[dlF2] || pp2[dlF2] < d.validUntil)) { pp2[dlF2] = d.validUntil; d.deadlineApplied = true; } }
         if (d.category === 'receipts' || d.category === 'waybills') {
           if (y !== '__keep') d.year = Number(y);
           if (m !== '__keep') d.month = Number(m);
@@ -8458,11 +8473,11 @@
               // v8.6.0: повторный разбор тоже применяет: штрафы, срок в профиль, чеки одного найденного водителя
               if (Array.isArray(data.fines) && data.fines.length) addFines(data.fines, 'document', d.id);
               const dlF = docDeadlineField(d.kind);
-              if (dlF && d.validUntil && d.profileId) {
+              if (dlF && d.validUntil && d.profileId && d.profileWhy) {
                 const pp = state.profiles.find(x => x.id === d.profileId);
                 if (pp && (!pp[dlF] || pp[dlF] < d.validUntil)) { pp[dlF] = d.validUntil; d.deadlineApplied = true; }
               }
-              if (Array.isArray(data.receipts) && data.receipts.length && !d.needsReview && d.profileId
+              if (Array.isArray(data.receipts) && data.receipts.length && !d.needsReview && d.profileId && d.profileWhy
                   && data.receipts.every(r => !r.profileId || r.profileId === d.profileId)) {
                 const n = await distributeReceiptsByDriver(data.receipts, d.profileId);
                 if (n !== null) { d.receiptsApplied = true; d.receiptsCount = data.receipts.length; }
