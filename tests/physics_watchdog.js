@@ -5,57 +5,25 @@ const fs = require('fs'), vm = require('vm'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'static', 'index.html'), 'utf8');
 const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
 
-// экстрактор: объявления функций целиком, скобки считаем ВНЕ строк и комментариев
+// экстрактор построчный: функции верхнего уровня = отступ 4 пробела, конец = строка "    }".
+// Не считаем скобки (regex/шаблоны ломали подсчёт); однострочные const/let/var того же отступа — данные.
 const blocks = [];
 {
-  let i = 0, n = script.length;
-  let mode = 0; // 0 code, 1 ', 2 ", 3 `, 4 //, 5 /*
-  const isId = c => /[A-Za-z0-9_$]/.test(c);
-  while (i < n) {
-    const c = script[i], d = script[i + 1];
-    if (mode === 0) {
-      if (c === '/' && d === '/') { mode = 4; i += 2; continue; }
-      if (c === '/' && d === '*') { mode = 5; i += 2; continue; }
-      if (c === "'") { mode = 1; i++; continue; }
-      if (c === '"') { mode = 2; i++; continue; }
-      if (c === '`') { mode = 3; i++; continue; }
-      const m = /^(async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/.exec(script.slice(i, i + 90));
-      if (m && !m[1] && script.slice(i - 6, i) === 'async ') { i++; continue; }
-      if (m && (i === 0 || /[\s;{}]/.test(script[i - 1]))) {
-        let j = i, depth = 0, started = false, mm = 0;
-        while (j < n) {
-          const ch = script[j], dd = script[j + 1];
-          if (mm === 0) {
-            if (ch === '/' && dd === '/') { mm = 4; j += 2; continue; }
-            if (ch === '/' && dd === '*') { mm = 5; j += 2; continue; }
-            if (ch === "'") { mm = 1; j++; continue; }
-            if (ch === '"') { mm = 2; j++; continue; }
-            if (ch === '`') { mm = 3; j++; continue; }
-            if (ch === '{') { depth++; started = true; }
-            else if (ch === '}') { depth--; if (started && depth === 0) { j++; break; } }
-          } else if (mm === 1) { if (ch === '\\') j++; else if (ch === "'") mm = 0; }
-          else if (mm === 2) { if (ch === '\\') j++; else if (ch === '"') mm = 0; }
-          else if (mm === 3) { if (ch === '\\') j++; else if (ch === '`') mm = 0; }
-          else if (mm === 4) { if (ch === '\n') mm = 0; }
-          else if (mm === 5) { if (ch === '*' && dd === '/') { mm = 0; j++; } }
-          j++;
-        }
-        blocks.push(script.slice(i, j)); i = j; continue;
-      }
-      i++; continue;
-    }
-    if (mode === 1) { if (c === '\\') i++; else if (c === "'") mode = 0; }
-    else if (mode === 2) { if (c === '\\') i++; else if (c === '"') mode = 0; }
-    else if (mode === 3) { if (c === '\\') i++; else if (c === '`') mode = 0; }
-    else if (mode === 4) { if (c === '\n') mode = 0; }
-    else if (mode === 5) { if (c === '*' && d === '/') { mode = 0; i++; } }
-    i++;
-  }
-  // однострочные const/let/var (данные)
+  const L = script.split('\n');
   const seenC = new Set();
-  for (const ln of script.split('\n')) {
-    const m = /^(\s*)(const|let|var)\s+([A-Za-z_$][\w$]*)\s*=.*;\s*$/.exec(ln);
-    if (m && m[1].length <= 4 && !seenC.has(m[3])) { seenC.add(m[3]); blocks.push(ln); }
+  for (let i = 0; i < L.length; i++) {
+    const ln = L[i];
+    if (/^    (async\s+)?function\s+[A-Za-z_$][\w$]*\s*\(/.test(ln)) {
+      const buf = [ln];
+      for (let j = i + 1; j < L.length; j++) { buf.push(L[j]); if (/^    }\s*;?\s*$/.test(L[j])) break; }
+      blocks.push(buf.join('\n')); i += buf.length - 1; continue;
+    }
+    const m = /^    (const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/.exec(ln);
+    if (m && !seenC.has(m[2]) && !/\bawait\b/.test(ln)) {
+      seenC.add(m[2]);
+      if (/;\s*$/.test(ln)) { blocks.push(ln); }
+      else { const buf=[ln]; for (let j=i+1;j<L.length;j++){ buf.push(L[j]); if (/^    .*;\s*$/.test(L[j])) break; } blocks.push(buf.join('\n')); i+=buf.length-1; }
+    }
   }
 }
 const state = { profiles: [], locations: [], fines: [] };
