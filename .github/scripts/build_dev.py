@@ -58,14 +58,16 @@ def step_pre_release(version):
     notes = (
         "Тестовая сборка для проверки владельцем — НЕ ВЫПУСК. Кнопка обновления в программе и установщики "
         "смотрят только на последний выпуск и эту сборку не видят.\n\n"
-        "Как запустить, не трогая установленную программу: скачайте putevka_windows_test_portable.zip, "
-        "распакуйте в любую папку и запустите Putevka.exe (файл portable.txt должен лежать рядом). "
-        "Программа работает из этой папки со своей пустой базой и ничего не устанавливает.\n\n"
-        "Перед запуском закройте рабочую «Путёвку»: запущенная программа закрывает работающую копию.\n\n"
-        f"Собрана из ветки dev, коммит {sha[:7]}, версия {version}."
+    "Как запустить, не трогая установленную программу: скачайте putevka_windows_test_portable.zip, "
+    "распакуйте в любую папку и запустите Putevka.exe (файл portable.txt должен лежать рядом — он внутри архива). "
+    "Программа работает из этой папки со своей пустой базой и ничего не устанавливает.\n\n"
+    "Перед запуском закройте рабочую «Путёвку»: запущенная программа закрывает работающую копию.\n\n"
+    f"Собрана из ветки dev, коммит {sha[:7]}, версия {version}."
     )
     subprocess.run(["gh", "release", "delete", tag, "--yes", "--cleanup-tag"], check=False)
-    subprocess.run(["gh", "release", "create", tag, "dist/Putevka.exe", "putevka_windows_test_portable.zip", "portable.txt",
+    # пустой portable.txt отдельным файлом не крепится: GitHub не принимает файл нулевой длины
+    # («HTTP 400: Bad Content-Length»); внутри архива он есть
+    subprocess.run(["gh", "release", "create", tag, "dist/Putevka.exe", "putevka_windows_test_portable.zip",
                     "--target", sha, "--prerelease", "--latest=false",
                     "--title", f"Тестовая сборка {version} (ветка dev) — не выпуск",
                     "--notes", notes], check=True)
