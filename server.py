@@ -10,9 +10,9 @@ import openpyxl
 from openpyxl.styles import Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-APP_VERSION = "v8.6.4"
+APP_VERSION = "v9.0.0"
 
-app = FastAPI(title="ПУТЁВКА v8.6.4 — Форма № 3 (ОКУД 0345001)")
+app = FastAPI(title="ПУТЁВКА v9.0.0 — Форма № 3 (ОКУД 0345001)")
 
 import sys
 if getattr(sys, "frozen", False):
@@ -24,7 +24,8 @@ else:
 
 IS_FROZEN = getattr(sys, "frozen", False)
 
-DATA_DIR = os.path.join(BASE_DIR, "data")
+# v9.0.0: папку данных можно задать снаружи — нужно для проверок без изменения рабочей базы
+DATA_DIR = os.environ.get("PUTEVKA_DATA_DIR") or os.path.join(BASE_DIR, "data")
 os.makedirs(DATA_DIR, exist_ok=True)
 DOCS_DIR = os.path.join(DATA_DIR, "documents")
 os.makedirs(DOCS_DIR, exist_ok=True)
@@ -36,33 +37,111 @@ if not os.path.exists(DB_FILE) and os.path.exists(INIT_FILE):
     shutil.copy2(INIT_FILE, DB_FILE)
 
 
+_STATE_LOCK = threading.RLock()
+_DB_CORRUPT = False  # v9.0.0: рабочая база на диске не читается — работаем на стартовой, но предупреждаем в окне
+
+
+_CORRUPT_COPY = None  # v9.0.0: куда сохранена копия непрочитавшейся базы (None — сохранить не удалось)
+_CORRUPT_REPLACED = False  # v9.0.0: битый файл уже заменён новой базой — дальше .bak ведём как обычно
+
+
+def _rev_of(st) -> int:
+    try:
+        return int((st or {}).get("_rev") or 0)
+    except Exception:
+        return 0
+
+
+def _next_rev(cur_rev) -> int:
+    # v9.0.0: номер версии базы только растёт и не повторяется, даже когда базу заменяют целиком
+    # (загрузка из копии, очистка, восстановление после порчи) — открытое окно со старой базой
+    # получит отказ (409), а не перезапишет новую
+    return max(_rev_of({"_rev": cur_rev}) + 1, int(time.time() * 1000))
+
+
+def _save_corrupt_copy():
+    global _CORRUPT_COPY
+    if _CORRUPT_COPY and os.path.exists(_CORRUPT_COPY):
+        return True
+    try:
+        _CORRUPT_COPY = DB_FILE + ".corrupt-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        shutil.copy2(DB_FILE, _CORRUPT_COPY)
+        return True
+    except Exception:
+        _CORRUPT_COPY = None
+        return False
+
+
+def _read_state_file(path):
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if isinstance(data, dict) and "profiles" in data:
+        data.setdefault("_rev", 0)   # v9.0.0: номер версии базы — всегда на месте
+        return data
+    return None
+
+
 def load_valid_state():
-    for path in (DB_FILE, INIT_FILE):
-        if os.path.exists(path) and os.path.getsize(path) > 50:
+    global _DB_CORRUPT
+    with _STATE_LOCK:
+        if os.path.exists(DB_FILE):     # любой непрочитанный файл — порча, в том числе короткий после сбоя
+            bad = False
             try:
-                with open(path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                if isinstance(data, dict) and "profiles" in data:
+                data = _read_state_file(DB_FILE)
+                if data is not None:
+                    return data
+                bad = True
+            except Exception:
+                bad = True
+            if bad and not _DB_CORRUPT:
+                # v9.0.0: битый файл не подменяется пустым молча — сохраняем его рядом и показываем предупреждение
+                _DB_CORRUPT = True
+                _save_corrupt_copy()
+        if os.path.exists(INIT_FILE) and os.path.getsize(INIT_FILE) > 50:
+            try:
+                data = _read_state_file(INIT_FILE)
+                if data is not None:
                     return data
             except Exception:
                 pass
-    return {}
+        return {}
 
 
 def save_valid_state(payload: dict):
-    os.makedirs(os.path.dirname(DB_FILE), exist_ok=True)
-    existing = load_valid_state()
-    if "xls_schema" not in payload and "xls_schema" in existing:
-        payload["xls_schema"] = existing["xls_schema"]
-    if "dwg_previews" not in payload and "dwg_previews" in existing:
-        payload["dwg_previews"] = existing["dwg_previews"]
-    if "adminSetupCompleted" not in payload and "adminSetupCompleted" in existing:
-        payload["adminSetupCompleted"] = existing["adminSetupCompleted"]
-    if "headerTemplates" not in payload and "headerTemplates" in existing:
-        payload["headerTemplates"] = existing["headerTemplates"]
-    payload["appVersion"] = APP_VERSION
-    with open(DB_FILE, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
+    global _CORRUPT_REPLACED
+    # v9.0.0: запись через временный файл с заменой — файл на диске всегда либо прежний целиком, либо новый;
+    # все записи и чтения базы — под одним замком
+    with _STATE_LOCK:
+        existing = load_valid_state()
+        if "xls_schema" not in payload and "xls_schema" in existing:
+            payload["xls_schema"] = existing["xls_schema"]
+        if "dwg_previews" not in payload and "dwg_previews" in existing:
+            payload["dwg_previews"] = existing["dwg_previews"]
+        if "adminSetupCompleted" not in payload and "adminSetupCompleted" in existing:
+            payload["adminSetupCompleted"] = existing["adminSetupCompleted"]
+        if "headerTemplates" not in payload and "headerTemplates" in existing:
+            payload["headerTemplates"] = existing["headerTemplates"]
+        if "_rev" not in payload:
+            payload["_rev"] = existing.get("_rev") or 0
+        payload["appVersion"] = APP_VERSION
+        os.makedirs(os.path.dirname(DB_FILE), exist_ok=True)
+        tmp = DB_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        if os.path.exists(DB_FILE):
+            # v9.0.0: если на диске ещё лежит непрочитавшаяся база — её копию (.bak) не трогаем:
+            # там последняя рабочая версия. Сам битый файл храним рядом как .corrupt-<дата>
+            if _DB_CORRUPT and not _CORRUPT_REPLACED:
+                _save_corrupt_copy()
+            else:
+                try:
+                    shutil.copy2(DB_FILE, DB_FILE + ".bak")
+                except Exception:
+                    pass
+        os.replace(tmp, DB_FILE)
+        _CORRUPT_REPLACED = True
 
 
 def xml_esc(s):
@@ -481,9 +560,10 @@ def get_version():
     st = load_valid_state()
     return {
         "version": APP_VERSION,
-        "release_date": "2026-11-17",
+        "release_date": "2026-12-07",
         "has_saved_db": os.path.exists(DB_FILE),
         "adminSetupCompleted": bool(st.get("adminSetupCompleted", False)),
+        "dbCorrupt": _DB_CORRUPT,
     }
 
 
@@ -570,6 +650,15 @@ def _public_user(u: dict) -> dict:
 
 def _is_admin(u) -> bool:
     return bool(u) and u.get("role") == "admin"
+
+
+def _https_request(request: Request) -> bool:
+    """Запрос пришёл по HTTPS — прямо или через обратный прокси (X-Forwarded-Proto).
+    v9.0.0: за прокси с HTTPS сеанс раньше ставился без флага Secure, и браузер мог отправить его по HTTP."""
+    if request.url.scheme == "https":
+        return True
+    proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    return proto == "https"
 
 
 def _session_user(request: Request):
@@ -723,16 +812,28 @@ async def _auth_guard(request: Request, call_next):
     return resp
 
 
+def _driver_profile_id(u: dict, st: dict) -> str:
+    """Карточка водителя, назначенная пользователю-водителю. Пусто — карточки нет: чужие данные не отдаём."""
+    pid = (u or {}).get("assignedProfileId") or ""
+    if pid == "ALL":
+        return ""
+    if not any((p or {}).get("id") == pid for p in (st or {}).get("profiles", []) or []):
+        return ""
+    return pid
+
+
 def _strip_state_for(u: dict, st: dict) -> dict:
     if _is_admin(u):
         st["users"] = [_public_user(x) for x in st.get("users", []) or []]
         return st
     st["users"] = [_public_user(u)]
-    pid = u.get("assignedProfileId")
-    if pid and pid != "ALL":
-        st["profiles"] = [p for p in st.get("profiles", []) or [] if p.get("id") == pid]
-        st["savedDocuments"] = [d for d in st.get("savedDocuments", []) or [] if d.get("profileId") == pid]
-        st["fines"] = [f for f in st.get("fines", []) or [] if f.get("profileId") == pid]
+    pid = _driver_profile_id(u, st)
+    # v9.0.0 (В5, В20): раньше «все профили», пустой или удалённый идентификатор у водителя означали «видеть всё».
+    # Теперь без своей карточки водитель не получает ничего чужого; администратор увидит это в таблице
+    # пользователей («Пользователи и доступ») и назначит карточку
+    st["profiles"] = [p for p in st.get("profiles", []) or [] if pid and p.get("id") == pid]
+    st["savedDocuments"] = [d for d in st.get("savedDocuments", []) or [] if pid and d.get("profileId") == pid]
+    st["fines"] = [f for f in st.get("fines", []) or [] if pid and f.get("profileId") == pid]
     return st
 
 
@@ -745,30 +846,57 @@ def get_state(request: Request):
 def save_state(request: Request, payload: dict = Body(...)):
     if not isinstance(payload, dict) or not isinstance(payload.get("profiles"), list):
         raise HTTPException(status_code=400, detail="Некорректные данные: нет списка профилей — база не перезаписана")
-    existing = load_valid_state()
-    # пароли: браузер их не видит; новый пароль приходит один раз в newPassword и хэшируется здесь
-    old_users = {x.get("id"): x for x in existing.get("users", []) or []}
+    if payload.get("organization") is not None and not isinstance(payload.get("organization"), dict):
+        raise HTTPException(status_code=400, detail="Некорректные данные: организация должна быть объектом — база не перезаписана")
     changed_pw = []
-    for x in payload.get("users") or []:
-        if not isinstance(x, dict):
-            continue
-        x.pop("hasPassword", None)
-        newpw = str(x.pop("newPassword", "") or "").strip()
-        if newpw:
-            prob = password_problem(newpw, x.get("login"))
-            if prob:
-                raise HTTPException(status_code=400, detail=f"Пароль пользователя «{x.get('login') or x.get('fullName') or ''}»: {prob}. База не перезаписана.")
-            x["password"] = _make_password(newpw)
-            changed_pw.append(x.get("id"))
-        elif not x.get("password"):
-            old = old_users.get(x.get("id"))
-            if old and old.get("password"):
-                x["password"] = old["password"]
-            else:
-                x.pop("password", None)
-    if existing.get("adminSetupCompleted"):
-        payload["adminSetupCompleted"] = True
-    save_valid_state(payload)
+    with _STATE_LOCK:
+        existing = load_valid_state()
+        try:
+            cur_rev = int(existing.get("_rev") or 0)
+        except Exception:
+            cur_rev = 0
+        base_rev = payload.get("_rev")
+        if base_rev is not None and not (isinstance(base_rev, int) and not isinstance(base_rev, bool)):
+            raise HTTPException(status_code=400, detail="Некорректные данные: номер версии базы должен быть целым числом — база не перезаписана")
+        if base_rev is None and cur_rev > 0:
+            # v9.0.0: окно без номера версии — это страница прежней версии программы, оставшаяся открытой при
+            # обновлении. Базу уже сохраняла новая программа: такое окно пишет вслепую и затрёт чужие правки
+            raise HTTPException(status_code=409, detail="Страница устарела: обновите её (F5) и повторите действие — базу уже изменили после обновления.")
+        if base_rev is not None:
+            # v9.0.0: окно присылает номер версии базы, с которым работало. Не совпал — значит базу уже
+            # перезаписали из другого окна; молча затирать чужие правки нельзя
+            if base_rev != cur_rev:
+                raise HTTPException(status_code=409, detail="База уже изменена в другом окне или другим администратором. Обновите страницу, прежде чем сохранять.")
+        # пароли: браузер их не видит; новый пароль приходит один раз в newPassword и хэшируется здесь
+        old_users = {x.get("id"): x for x in existing.get("users", []) or []}
+        for x in payload.get("users") or []:
+            if not isinstance(x, dict):
+                continue
+            x.pop("hasPassword", None)
+            newpw = str(x.pop("newPassword", "") or "").strip()
+            if newpw:
+                prob = password_problem(newpw, x.get("login"))
+                if prob:
+                    raise HTTPException(status_code=400, detail=f"Пароль пользователя «{x.get('login') or x.get('fullName') or ''}»: {prob}. База не перезаписана.")
+                x["password"] = _make_password(newpw)
+                changed_pw.append(x.get("id"))
+            elif not x.get("password"):
+                old = old_users.get(x.get("id"))
+                if old and old.get("password"):
+                    x["password"] = old["password"]
+                else:
+                    x.pop("password", None)
+        if existing.get("adminSetupCompleted"):
+            payload["adminSetupCompleted"] = True
+        if payload.get("adminSetupCompleted"):
+            # v9.0.0: последнего администратора нельзя отключить, понизить или удалить — иначе войти
+            # в управление будет некому, а создание администратора закрыто
+            admins = [x for x in payload.get("users") or []
+                      if isinstance(x, dict) and x.get("role") == "admin" and x.get("active") is not False and x.get("password")]
+            if not admins:
+                raise HTTPException(status_code=400, detail="Нельзя отключить, понизить или удалить последнего администратора — база не перезаписана")
+        payload["_rev"] = _next_rev(cur_rev)
+        save_valid_state(payload)
     me = getattr(request.state, "user", {}) or {}
     for uid in changed_pw:
         _set_weak(uid, False)
@@ -779,6 +907,7 @@ def save_state(request: Request, payload: dict = Body(...)):
         "status": "ok",
         "saved_at": datetime.datetime.now().isoformat(),
         "version": APP_VERSION,
+        "rev": payload.get("_rev"),
     }
 
 
@@ -793,43 +922,45 @@ def setup_admin(request: Request, payload: dict = Body(...)):
     if prob:
         raise HTTPException(status_code=400, detail=prob)
 
-    st = load_valid_state()
-    users = st.get("users", []) or []
-    if st.get("adminSetupCompleted") and any(u.get("role") == "admin" and u.get("password") for u in users):
-        raise HTTPException(status_code=403, detail="Администратор уже настроен — войдите под своим логином")
-    admin_user = None
-    for u in users:
-        if u.get("role") == "admin":
-            u["login"] = login
-            u["password"] = _make_password(password)
-            u["fullName"] = full_name
-            u["shortName"] = full_name
-            u["active"] = True
-            admin_user = u
-            break
-    if not admin_user:
-        admin_user = {
-            "id": "usr_admin",
-            "login": login,
-            "password": _make_password(password),
-            "role": "admin",
-            "fullName": full_name,
-            "shortName": full_name,
-            "assignedProfileId": "ALL",
-            "canEditSettings": True,
-            "canEditFuel": True,
-            "canExportXls": True,
-            "active": True,
-        }
-        users.insert(0, admin_user)
-    st["users"] = users
-    st["adminSetupCompleted"] = True
-    save_valid_state(st)
+    with _STATE_LOCK:
+        st = load_valid_state()
+        users = st.get("users", []) or []
+        if st.get("adminSetupCompleted") and any(u.get("role") == "admin" and u.get("password") for u in users):
+            raise HTTPException(status_code=403, detail="Администратор уже настроен — войдите под своим логином")
+        admin_user = None
+        for u in users:
+            if u.get("role") == "admin":
+                u["login"] = login
+                u["password"] = _make_password(password)
+                u["fullName"] = full_name
+                u["shortName"] = full_name
+                u["active"] = True
+                admin_user = u
+                break
+        if not admin_user:
+            admin_user = {
+                "id": "usr_admin",
+                "login": login,
+                "password": _make_password(password),
+                "role": "admin",
+                "fullName": full_name,
+                "shortName": full_name,
+                "assignedProfileId": "ALL",
+                "canEditSettings": True,
+                "canEditFuel": True,
+                "canExportXls": True,
+                "active": True,
+            }
+            users.insert(0, admin_user)
+        st["users"] = users
+        st["adminSetupCompleted"] = True
+        st["_rev"] = _next_rev(st.get("_rev"))   # v9.0.0: окна со старой базой не перезапишут новую
+        save_valid_state(st)
     _set_weak(admin_user["id"], False)
     code = _new_recovery_code(admin_user["id"])
     _sec_log("admin-setup", request, login)
     resp = JSONResponse({"status": "ok", "user": _public_user(admin_user), "recoveryCode": code})
-    _start_session(resp, admin_user["id"], secure=request.url.scheme == "https")
+    _start_session(resp, admin_user["id"], secure=_https_request(request))
     return resp
 
 
@@ -855,15 +986,23 @@ def login_user(request: Request, payload: dict = Body(...)):
         if u.get("active") is False:
             return {"status": "error", "message": "Учетная запись отключена администратором"}
         if upgrade:
-            # пароль из прошлых версий (SHA-256 без соли или открытый текст) — переводим на новый формат
-            u["password"] = _make_password(password)
-            save_valid_state(st)
+            # пароль из прошлых версий (SHA-256 без соли или открытый текст) — переводим на новый формат.
+            # v9.0.0: читаем и пишем базу под одним замком и меняем только пароль этого пользователя. Раньше
+            # писался снимок, прочитанный до замка: если в этот момент сохранялось чужое окно, его правки
+            # пропадали, а номер версии базы откатывался назад
+            with _STATE_LOCK:
+                st_now = load_valid_state()
+                for uu in st_now.get("users", []) or []:
+                    if uu.get("id") == u.get("id"):
+                        uu["password"] = _make_password(password)
+                        break
+                save_valid_state(st_now)
         weak = bool(password_problem(password, u.get("login")))
         _set_weak(u.get("id"), weak)
         _acct_ok(login)
         _sec_log("login-ok", request, login)
         resp = JSONResponse({"status": "ok", "user": _public_user(u), "mustChangePassword": weak})
-        _start_session(resp, u.get("id"), secure=request.url.scheme == "https")
+        _start_session(resp, u.get("id"), secure=_https_request(request))
         return resp
     _login_failed(ip)
     _acct_failed(login, request)
@@ -899,10 +1038,10 @@ def _doc_allowed(request: Request, stored_name: str) -> bool:
     u = getattr(request.state, "user", None)
     if _is_admin(u):
         return True
-    pid = (u or {}).get("assignedProfileId")
-    if not pid or pid == "ALL":
-        return True
     st = load_valid_state()
+    pid = _driver_profile_id(u, st)
+    if not pid:
+        return False   # v9.0.0 (В5, В20): без своей карточки — никаких документов
     return any(d.get("storedName") == stored_name and d.get("profileId") == pid for d in st.get("savedDocuments", []) or [])
 
 
@@ -1651,8 +1790,8 @@ def api_upd_apply():
                 'failed': ['Putevka.exe'],
                 'message': ('Не удалось скачать новый файл программы (Putevka.exe). '
                             'Обновление НЕ применено — программа продолжает работать прежней версией без изменений. '
-                            'Проверьте интернет и попробуйте ещё раз через минуту, либо запустите update.ps1 '
-                            '(правый клик → «Выполнить с помощью PowerShell»).'),
+                            'Проверьте интернет и попробуйте ещё раз через минуту, либо скачайте файл Putevka.exe '
+                            'со страницы выпуска github.com/MaksimTMB/putevka-rps/releases и запустите его вместо прежней программы.'),
             }
 
     # 1. Сначала скачиваем ВСЕ файлы во временные (до 3 попыток на файл).
@@ -1959,7 +2098,9 @@ def doc_match_profile(text: str, profiles: list, extra_hints: list = None):
         return "", "", {}
     best = max(scores.values())
     top = [pid for pid, sc in scores.items() if sc == best]
-    if len(top) != 1 or best < 4:
+    # v9.0.0: одной фамилии мало — среди водителей есть однофамильцы. Уверенно только ФИО,
+    # фамилия с инициалами, номер ВУ, СНИЛС или госномер (7 и больше); иначе документ «требует проверки»
+    if len(top) != 1 or best < 7:
         return "", "несколько совпадений" if len(top) > 1 else "", scores
     return top[0], why[top[0]], scores
 
@@ -2485,6 +2626,10 @@ def fines_parse(payload: dict = Body(...)):
 NOTIFY_FILE = os.path.join(DATA_DIR, "notify.json")
 _NOTIFY_LOCK = threading.Lock()
 NOTIFY_DEFAULT_DAYS = [30, 14, 7, 3, 1, 0]
+# v9.0.0: чат Telegram, в который не доставилось, пробуем дальше; после стольких неудач подряд — пауза
+TG_FAIL_PAUSE_AFTER = 3
+TG_FAIL_PAUSE_SEC = 24 * 3600
+TG_SEND_PAUSE = 0.3   # пауза между сообщениями разным чатам, чтобы бот не упёрся в лимит Telegram
 PROFILE_DEADLINE_FIELDS = [
     ("licenseValidUntil", "Водительское удостоверение", "Водительское удостоверение"),
     ("osagoUntil", "Полис ОСАГО", "Страховка (ОСАГО, КАСКО)"),
@@ -2579,8 +2724,11 @@ def collect_deadlines(st: dict, today=None, profile_filter: str = "") -> list:
 @app.get("/api/deadlines")
 def api_deadlines(request: Request):
     u = request.state.user
-    pid = "" if _is_admin(u) or (u.get("assignedProfileId") in (None, "", "ALL")) else u.get("assignedProfileId")
-    return {"status": "ok", "today": datetime.date.today().isoformat(), "items": collect_deadlines(load_valid_state(), profile_filter=pid)}
+    st = load_valid_state()
+    pid = "" if _is_admin(u) else _driver_profile_id(u, st)
+    # v9.0.0 (В5, В20): водитель без карточки раньше получал сроки всех водителей организации
+    items = collect_deadlines(st) if _is_admin(u) else (collect_deadlines(st, profile_filter=pid) if pid else [])
+    return {"status": "ok", "today": datetime.date.today().isoformat(), "items": items}
 
 
 def _tg_send(token: str, chat: str, text: str):
@@ -2661,32 +2809,51 @@ def _notify_check() -> dict:
             return text.strip()
 
         total, errs = 0, []
-        for ch in (["tg"] if tg_on else []) + (["mail"] if mail_on else []):
-            pref = "" if ch == "tg" else "mail:"
-            pend = [x for x in items if pref + x[1] not in sent]
-            if not pend:
-                continue
-            text = build(pend)
-            ok_all = True
-            if ch == "tg":
-                for chat in tg.get("chats") or []:
-                    ok, err = _tg_send(tg["token"], str(chat), text)
-                    if not ok:
-                        ok_all = False
-                        errs.append("Telegram: " + err)
-            else:
-                ok, err = _mail_send(mc.get("notifyTo") or [], "ПУТЁВКА: сроки документов и штрафы", text, mc)
-                if not ok:
-                    ok_all = False
+        now_ts = time.time()
+        if tg_on:
+            # v9.0.0: каждый чат Telegram помнит, что ему уже отправлено. Раньше одна неудача заставляла
+            # повторять сообщение всем остальным каждые 30 минут (В13). Теперь чат, которому не доставилось,
+            # пробуем и дальше; после TG_FAIL_PAUSE_AFTER неудач подряд — пауза на сутки, потом снова.
+            # Отправленным считается только то, что действительно ушло хотя бы в один чат
+            tg_sent = cfg.setdefault("tgSent", {})   # чат → {ключ напоминания: дата}
+            tg_fail = cfg.setdefault("tgFail", {})   # чат → {"n": неудач подряд, "at": время последней}
+            for chat in tg.get("chats") or []:
+                cid = str(chat)
+                f = tg_fail.get(cid) or {}
+                fails_n = int(f.get("n") or 0)
+                if fails_n >= TG_FAIL_PAUSE_AFTER and now_ts - float(f.get("at") or 0) < TG_FAIL_PAUSE_SEC:
+                    errs.append(f"Telegram: чат {cid} пропущен — {fails_n} неудач подряд, повтор через сутки")
+                    continue
+                mine = [x for x in items if x[1] not in (tg_sent.get(cid) or {})]
+                if not mine:
+                    continue
+                ok, err = _tg_send(tg["token"], cid, build(mine))
+                if ok:
+                    tg_sent.setdefault(cid, {})
+                    for x in mine:
+                        tg_sent[cid][x[1]] = today.isoformat()
+                    tg_fail.pop(cid, None)
+                    total += len(mine)
+                else:
+                    tg_fail[cid] = {"n": fails_n + 1, "at": now_ts}
+                    errs.append("Telegram: " + err)
+                time.sleep(TG_SEND_PAUSE)
+        if mail_on:
+            pend = [x for x in items if "mail:" + x[1] not in sent]
+            if pend:
+                ok, err = _mail_send(mc.get("notifyTo") or [], "ПУТЁВКА: сроки документов и штрафы", build(pend), mc)
+                if ok:
+                    for x in pend:
+                        sent["mail:" + x[1]] = today.isoformat()
+                    total += len(pend)
+                else:
                     errs.append("почта: " + err)
-            if ok_all:
-                for x in pend:
-                    sent[pref + x[1]] = today.isoformat()
-                total += len(pend)
         cfg["lastRun"] = datetime.datetime.now().isoformat(timespec="seconds")
         cfg["lastError"] = "; ".join(sorted(set(errs)))
         cutoff = (today - datetime.timedelta(days=400)).isoformat()
         cfg["sent"] = {k: v for k, v in sent.items() if v >= cutoff}
+        if isinstance(cfg.get("tgSent"), dict):
+            cfg["tgSent"] = {cid: {k: v for k, v in dct.items() if v >= cutoff} for cid, dct in cfg["tgSent"].items() if isinstance(dct, dict)}
         _notify_save(cfg)
         return {"sent": total, "error": cfg["lastError"]}
 
@@ -2915,12 +3082,13 @@ def _set_weak(uid: str, weak: bool):
 
 
 def _set_user_password(uid: str, new_pw: str) -> dict:
-    st = load_valid_state()
-    u = next((x for x in st.get("users", []) or [] if x.get("id") == uid), None)
-    if not u:
-        raise HTTPException(status_code=404, detail="Пользователь не найден")
-    u["password"] = _make_password(new_pw)
-    save_valid_state(st)
+    with _STATE_LOCK:
+        st = load_valid_state()
+        u = next((x for x in st.get("users", []) or [] if x.get("id") == uid), None)
+        if not u:
+            raise HTTPException(status_code=404, detail="Пользователь не найден")
+        u["password"] = _make_password(new_pw)
+        save_valid_state(st)
     _set_weak(uid, False)
     _drop_user_sessions(uid)
     return u
@@ -3098,7 +3266,7 @@ def auth_change_password(request: Request, payload: dict = Body(...)):
     _set_user_password(u["id"], new)
     _sec_log("password-changed", request, u.get("login"))
     resp = JSONResponse({"status": "ok", "message": "Пароль изменён"})
-    _start_session(resp, u["id"], secure=request.url.scheme == "https")
+    _start_session(resp, u["id"], secure=_https_request(request))
     return resp
 
 
@@ -3272,6 +3440,7 @@ def _safe_member(name: str) -> bool:
 
 @app.post("/api/backup/import")
 async def backup_import(request: Request):
+    global _CORRUPT_REPLACED, _DB_CORRUPT
     try:
         pw = base64.b64decode(request.headers.get("x-confirm-password-b64") or "").decode("utf-8")
     except Exception:
@@ -3312,7 +3481,9 @@ async def backup_import(request: Request):
             if not any(x.get("role") == "admin" and x.get("password") and x.get("active") is not False
                        for x in st.get("users") or [] if isinstance(x, dict)):
                 raise HTTPException(status_code=400, detail="В загружаемой базе нет администратора с паролем — войти в неё будет нельзя")
-            with _BACKUP_LOCK:
+            # v9.0.0: база, лежащая в копии, — не более свежая, чем та, что сейчас на диске
+            st["_rev"] = _next_rev(max(_rev_of(st), _rev_of(load_valid_state())))
+            with _BACKUP_LOCK, _STATE_LOCK:
                 before = _backup_make("before-import")
                 new_docs = DOCS_DIR + ".import"
                 shutil.rmtree(new_docs, ignore_errors=True)
@@ -3327,6 +3498,8 @@ async def backup_import(request: Request):
                 with open(DB_FILE + ".import", "w", encoding="utf-8") as f:
                     json.dump(st, f, ensure_ascii=False, indent=2)
                 os.replace(DB_FILE + ".import", DB_FILE)
+                _CORRUPT_REPLACED = True   # на диске снова рабочая база
+                _DB_CORRUPT = False        # предупреждение в окне больше не нужно
                 if "security.json" in names:
                     with open(SECURITY_FILE + ".import", "wb") as f:
                         f.write(zf.read("security.json"))
@@ -3356,10 +3529,12 @@ async def backup_import(request: Request):
 
 @app.post("/api/backup/reset")
 def backup_reset(request: Request, payload: dict = Body(...)):
+    global _CORRUPT_REPLACED, _DB_CORRUPT
     _confirm_admin_password(request, str(payload.get("password") or ""))
     if str(payload.get("confirm") or "").strip().upper() not in ("ОЧИСТИТЬ", "ОЧИСТИТЬ БАЗУ"):
         raise HTTPException(status_code=400, detail="Для подтверждения введите слово ОЧИСТИТЬ")
-    with _BACKUP_LOCK:
+    cur_rev = _rev_of(load_valid_state())
+    with _BACKUP_LOCK, _STATE_LOCK:
         before = _backup_make("before-reset")
         tpl = INIT_FILE if os.path.exists(INIT_FILE) else os.path.join(BUNDLE_DIR, "data", "app_data.json")
         with open(tpl, "r", encoding="utf-8") as f:
@@ -3370,9 +3545,12 @@ def backup_reset(request: Request, payload: dict = Body(...)):
         st["savedFolders"] = []
         st["fines"] = []
         st["adminSetupCompleted"] = False
+        st["_rev"] = _next_rev(cur_rev)   # v9.0.0: окна со старой базой не перезапишут очищенную
         with open(DB_FILE + ".reset", "w", encoding="utf-8") as f:
             json.dump(st, f, ensure_ascii=False, indent=2)
         os.replace(DB_FILE + ".reset", DB_FILE)
+        _CORRUPT_REPLACED = True   # на диске снова рабочая база
+        _DB_CORRUPT = False        # предупреждение в окне больше не нужно
         shutil.rmtree(DOCS_DIR, ignore_errors=True)
         os.makedirs(DOCS_DIR, exist_ok=True)
         if os.path.exists(SECURITY_FILE):
