@@ -263,6 +263,21 @@
     #headerProfileSelect { min-width: 250px; }
     #selectMonth { min-width: 160px; }
     .tb-right { display: flex; align-items: center; gap: .6rem; }
+
+/* v9.0.0: верхняя панель — в одну строку. Заголовок страницы и списки водителя и периода укорачиваются
+   многоточием, а блок пользователя не переносится на вторую строку (панель была вдвое выше на страницах
+   с длинным названием). Уже 1200px (или уже 641px) — как раньше, несколькими строками */
+@media (min-width: 641px) and (max-width: 1199px) {
+  .tb-right { margin-left: auto; }   /* перенёсся на вторую строку — встаёт по правому краю */
+}
+@media (min-width: 1200px) {   /* от 1200px: строке хватает места даже с открытым меню слева (256px) */
+  .topbar-inner { flex-wrap: nowrap; }
+  .tb-title { flex: 0 0 auto; overflow: hidden; }   /* заголовок страницы не сокращается — укорачиваются списки */
+  .tb-title h1, .tb-crumb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tb-context { flex: 0 1 auto; min-width: 300px; flex-wrap: nowrap; overflow: hidden; }
+  .tb-context .tb-field { flex: 0 1 auto; min-width: 0; }
+  .tb-context .tb-field select { min-width: 0; width: auto; max-width: min(340px, 24vw); }
+}
     .tb-user { display: flex; align-items: center; gap: .55rem; padding: .25rem .35rem .25rem .25rem; }
     .tb-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--pv-gradient); color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; }
     .tb-user-name { font-size: 13px; font-weight: 700; color: var(--pv-ink); line-height: 1.2; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
