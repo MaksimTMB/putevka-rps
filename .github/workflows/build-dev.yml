@@ -1,0 +1,69 @@
+name: Test build for the dev branch (not a release)
+# Тестовая сборка Putevka.exe из ветки dev — чтобы владелец проверил программу руками до выпуска.
+# Собирается тем же кодом, что и выпуск: шаг «Build Verify» берётся из release.yml целиком
+# (все проверки и сборка exe) и обрезается перед публикацией выпуска.
+# Файл крепится к предрелизу «dev-windows»: кнопка обновления в программе, установщик Linux
+# и update.ps1 смотрят только на последний выпуск (releases/latest) — тестовую сборку они не видят.
+on:
+  push:
+    branches: [ dev ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build test exe and attach it to the dev pre-release
+        shell: python
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEV_SHA: ${{ github.sha }}
+        run: |
+          import os, pathlib, subprocess, zipfile
+
+          # 1. Шаг «Build Verify» из release.yml — дословно, до пункта «5.» (архивы и публикация выпуска не выполняются)
+          y = pathlib.Path(".github/workflows/release.yml").read_text(encoding="utf-8").split("\n")
+          name_line = next(i for i, ln in enumerate(y) if ln.strip().startswith("- name: Build Verify"))
+          start = next(i for i in range(name_line, len(y)) if y[i].strip() == "run: |")
+          block = []
+          for ln in y[start + 1:]:
+              if ln.strip() == "":
+                  block.append("")
+                  continue
+              if len(ln) - len(ln.lstrip()) < 10:
+                  break
+              block.append(ln[10:])
+          cut = next(i for i, ln in enumerate(block) if ln.strip().startswith("# 5."))
+          code = "\n".join(block[:cut])
+          assert '"gh", "release"' not in code, "в блоке сборки не должно быть публикации выпуска"
+          exec(compile(code, "release.yml:BuildVerify", "exec"), {"__name__": "__main__"})
+
+          # 2. Портативный комплект: exe + portable.txt — программа работает из своей папки, ничего не устанавливает
+          version = pathlib.Path("version.txt").read_text(encoding="utf-8").strip()
+          pathlib.Path("portable.txt").write_text("", encoding="utf-8")
+          with zipfile.ZipFile("putevka_windows_test_portable.zip", "w", zipfile.ZIP_DEFLATED) as z:
+              z.write("dist/Putevka.exe", "Putevka.exe")
+              z.write("portable.txt", "portable.txt")
+              z.write("version.txt", "version.txt")
+
+          # 3. Предрелиз «dev-windows» — не последний выпуск: обновления и установщики его не предлагают
+          tag = "dev-windows"
+          notes = (
+              "Тестовая сборка для проверки владельцем — НЕ ВЫПУСК. Кнопка обновления в программе и установщики "
+              "смотрят только на последний выпуск и эту сборку не видят.\n\n"
+              "Как запустить, не трогая установленную программу: скачайте putevka_windows_test_portable.zip, "
+              "распакуйте в любую папку и запустите Putevka.exe (файл portable.txt должен лежать рядом). "
+              "Программа работает из этой папки со своей пустой базой и ничего не устанавливает.\n\n"
+              "Перед запуском закройте рабочую «Путёвку»: запущенная программа закрывает работающую копию.\n\n"
+              f"Собрана из ветки dev, коммит {os.environ['DEV_SHA'][:7]}, версия {version}."
+          )
+          subprocess.run(["gh", "release", "delete", tag, "--yes", "--cleanup-tag"], check=False)
+          subprocess.run(["gh", "release", "create", tag, "dist/Putevka.exe", "putevka_windows_test_portable.zip", "portable.txt",
+                          "--target", os.environ["DEV_SHA"], "--prerelease", "--latest=false",
+                          "--title", f"Тестовая сборка {version} (ветка dev) — не выпуск",
+                          "--notes", notes], check=True)
