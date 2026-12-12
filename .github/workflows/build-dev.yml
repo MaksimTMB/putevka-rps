@@ -1,9 +1,10 @@
 name: Test build for the dev branch (not a release)
 # Тестовая сборка Putevka.exe из ветки dev — чтобы владелец проверил программу руками до выпуска.
-# Собирается тем же кодом, что и выпуск: шаг «Build Verify» берётся из release.yml целиком
-# (все проверки и сборка exe) и обрезается перед публикацией выпуска.
-# Файл крепится к предрелизу «dev-windows»: кнопка обновления в программе, установщик Linux
-# и update.ps1 смотрят только на последний выпуск (releases/latest) — тестовую сборку они не видят.
+# Логика сборки — в .github/scripts/build_dev.py: тот же код, что и выпуск (шаг «Build Verify» из release.yml),
+# без публикации выпуска; файлы крепятся к предрелизу «dev-windows». Кнопка обновления в программе, установщик
+# Linux и update.ps1 смотрят только на последний выпуск (releases/latest) — тестовую сборку они не видят.
+# Полный журнал сборки виден владельцу репозитория на странице запуска; при сбое последние строки журнала
+# (без токенов) выводятся также примечанием к запуску — чтобы причину можно было прочитать без входа.
 on:
   push:
     branches: [ dev ]
@@ -24,46 +25,28 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEV_SHA: ${{ github.sha }}
         run: |
-          import os, pathlib, subprocess, zipfile
-
-          # 1. Шаг «Build Verify» из release.yml — дословно, до пункта «5.» (архивы и публикация выпуска не выполняются)
-          y = pathlib.Path(".github/workflows/release.yml").read_text(encoding="utf-8").split("\n")
-          name_line = next(i for i, ln in enumerate(y) if ln.strip().startswith("- name: Build Verify"))
-          start = next(i for i in range(name_line, len(y)) if y[i].strip() == "run: |")
-          block = []
-          for ln in y[start + 1:]:
-              if ln.strip() == "":
-                  block.append("")
-                  continue
-              if len(ln) - len(ln.lstrip()) < 10:
-                  break
-              block.append(ln[10:])
-          cut = next(i for i, ln in enumerate(block) if ln.strip().startswith("# 5."))
-          code = "\n".join(block[:cut])
-          assert '"gh", "release"' not in code, "в блоке сборки не должно быть публикации выпуска"
-          exec(compile(code, "release.yml:BuildVerify", "exec"), {"__name__": "__main__"})
-
-          # 2. Портативный комплект: exe + portable.txt — программа работает из своей папки, ничего не устанавливает
-          version = pathlib.Path("version.txt").read_text(encoding="utf-8").strip()
-          pathlib.Path("portable.txt").write_text("", encoding="utf-8")
-          with zipfile.ZipFile("putevka_windows_test_portable.zip", "w", zipfile.ZIP_DEFLATED) as z:
-              z.write("dist/Putevka.exe", "Putevka.exe")
-              z.write("portable.txt", "portable.txt")
-              z.write("version.txt", "version.txt")
-
-          # 3. Предрелиз «dev-windows» — не последний выпуск: обновления и установщики его не предлагают
-          tag = "dev-windows"
-          notes = (
-              "Тестовая сборка для проверки владельцем — НЕ ВЫПУСК. Кнопка обновления в программе и установщики "
-              "смотрят только на последний выпуск и эту сборку не видят.\n\n"
-              "Как запустить, не трогая установленную программу: скачайте putevka_windows_test_portable.zip, "
-              "распакуйте в любую папку и запустите Putevka.exe (файл portable.txt должен лежать рядом). "
-              "Программа работает из этой папки со своей пустой базой и ничего не устанавливает.\n\n"
-              "Перед запуском закройте рабочую «Путёвку»: запущенная программа закрывает работающую копию.\n\n"
-              f"Собрана из ветки dev, коммит {os.environ['DEV_SHA'][:7]}, версия {version}."
-          )
-          subprocess.run(["gh", "release", "delete", tag, "--yes", "--cleanup-tag"], check=False)
-          subprocess.run(["gh", "release", "create", tag, "dist/Putevka.exe", "putevka_windows_test_portable.zip", "portable.txt",
-                          "--target", os.environ["DEV_SHA"], "--prerelease", "--latest=false",
-                          "--title", f"Тестовая сборка {version} (ветка dev) — не выпуск",
-                          "--notes", notes], check=True)
+          import re, subprocess, sys
+          sys.stdout.reconfigure(encoding="utf-8")
+          r = subprocess.run([sys.executable, ".github/scripts/build_dev.py"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, encoding="utf-8", errors="replace")
+          print(r.stdout, flush=True)                     # полный журнал — в журнал запуска (виден владельцу)
+          lines = [ln for ln in r.stdout.splitlines() if ln.strip()]
+          if r.returncode != 0:
+              # последние строки журнала — примечаниями к запуску (не больше 10), без токенов
+              pack, cur = [], ""
+              for ln in lines[-40:]:
+                  msg = re.sub(r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})", "***", ln).replace("%", "%25").replace("\r", "").strip()[:400]
+                  if not msg:
+                      continue
+                  if cur and len(cur) + len(msg) + 3 > 1500:
+                      pack.append(cur); cur = ""
+                  cur = msg if not cur else cur + " | " + msg
+              if cur:
+                  pack.append(cur)
+              shown = pack[-10:]
+              for i, p in enumerate(shown):
+                  print("::error title=Журнал сборки %d/%d::%s" % (i + 1, len(shown), p), flush=True)
+          else:
+              for ln in [ln for ln in lines if ln.startswith("==")][-3:]:
+                  print("::notice title=Сборка::" + ln.replace("%", "%25").replace(",", "%2C")[:300], flush=True)
+          sys.exit(r.returncode)
