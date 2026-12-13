@@ -1,0 +1,52 @@
+name: Test build for the dev branch (not a release)
+# Тестовая сборка Putevka.exe из ветки dev — чтобы владелец проверил программу руками до выпуска.
+# Логика сборки — в .github/scripts/build_dev.py: тот же код, что и выпуск (шаг «Build Verify» из release.yml),
+# без публикации выпуска; файлы крепятся к предрелизу «dev-windows». Кнопка обновления в программе, установщик
+# Linux и update.ps1 смотрят только на последний выпуск (releases/latest) — тестовую сборку они не видят.
+# Полный журнал сборки виден владельцу репозитория на странице запуска; при сбое последние строки журнала
+# (без токенов) выводятся также примечанием к запуску — чтобы причину можно было прочитать без входа.
+on:
+  push:
+    branches: [ dev ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build test exe and attach it to the dev pre-release
+        shell: python
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEV_SHA: ${{ github.sha }}
+        run: |
+          import re, subprocess, sys
+          sys.stdout.reconfigure(encoding="utf-8")
+          r = subprocess.run([sys.executable, ".github/scripts/build_dev.py"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, encoding="utf-8", errors="replace")
+          print(r.stdout, flush=True)                     # полный журнал — в журнал запуска (виден владельцу)
+          lines = [ln for ln in r.stdout.splitlines() if ln.strip()]
+          if r.returncode != 0:
+              # последние строки журнала — примечаниями к запуску (не больше 10), без токенов
+              pack, cur = [], ""
+              for ln in lines[-40:]:
+                  msg = re.sub(r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})", "***", ln).replace("%", "%25").replace("\r", "").strip()[:400]
+                  if not msg:
+                      continue
+                  if cur and len(cur) + len(msg) + 3 > 1500:
+                      pack.append(cur); cur = ""
+                  cur = msg if not cur else cur + " | " + msg
+              if cur:
+                  pack.append(cur)
+              shown = pack[-10:]
+              for i, p in enumerate(shown):
+                  print("::error title=Журнал сборки %d/%d::%s" % (i + 1, len(shown), p), flush=True)
+          else:
+              for ln in [ln for ln in lines if ln.startswith("==")][-3:]:
+                  print("::notice title=Сборка::" + ln.replace("%", "%25").replace(",", "%2C")[:300], flush=True)
+          sys.exit(r.returncode)

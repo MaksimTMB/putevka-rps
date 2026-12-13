@@ -10,9 +10,9 @@ import openpyxl
 from openpyxl.styles import Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-APP_VERSION = "v8.6.4"
+APP_VERSION = "v9.0.0"
 
-app = FastAPI(title="ПУТЁВКА v8.6.4 — Форма № 3 (ОКУД 0345001)")
+app = FastAPI(title="ПУТЁВКА v9.0.0 — Форма № 3 (ОКУД 0345001)")
 
 import sys
 if getattr(sys, "frozen", False):
@@ -24,7 +24,8 @@ else:
 
 IS_FROZEN = getattr(sys, "frozen", False)
 
-DATA_DIR = os.path.join(BASE_DIR, "data")
+# v9.0.0: папку данных можно задать снаружи — нужно для проверок без изменения рабочей базы
+DATA_DIR = os.environ.get("PUTEVKA_DATA_DIR") or os.path.join(BASE_DIR, "data")
 os.makedirs(DATA_DIR, exist_ok=True)
 DOCS_DIR = os.path.join(DATA_DIR, "documents")
 os.makedirs(DOCS_DIR, exist_ok=True)
@@ -36,33 +37,179 @@ if not os.path.exists(DB_FILE) and os.path.exists(INIT_FILE):
     shutil.copy2(INIT_FILE, DB_FILE)
 
 
+_STATE_LOCK = threading.RLock()
+_DB_CORRUPT = False  # v9.0.0: рабочая база на диске не читается — работаем на стартовой, но предупреждаем в окне
+
+
+_CORRUPT_COPY = None  # v9.0.0: куда сохранена копия непрочитавшейся базы (None — сохранить не удалось)
+_CORRUPT_REPLACED = False  # v9.0.0: битый файл уже заменён новой базой — дальше .bak ведём как обычно
+
+
+def _rev_of(st) -> int:
+    try:
+        return int((st or {}).get("_rev") or 0)
+    except Exception:
+        return 0
+
+
+def _next_rev(cur_rev) -> int:
+    # v9.0.0: номер версии базы только растёт и не повторяется, даже когда базу заменяют целиком
+    # (загрузка из копии, очистка, восстановление после порчи) — открытое окно со старой базой
+    # получит отказ (409), а не перезапишет новую
+    return max(_rev_of({"_rev": cur_rev}) + 1, int(time.time() * 1000))
+
+
+def _save_corrupt_copy():
+    global _CORRUPT_COPY
+    if _CORRUPT_COPY and os.path.exists(_CORRUPT_COPY):
+        return True
+    try:
+        _CORRUPT_COPY = DB_FILE + ".corrupt-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        shutil.copy2(DB_FILE, _CORRUPT_COPY)
+        return True
+    except Exception:
+        _CORRUPT_COPY = None
+        return False
+
+
+_REMOVED_NOTICE = {}   # v9.0.0: что ушло из базы при переходе с прежних версий — скажем после входа
+
+
+def _fix_form_hyphens(st: dict):
+    """v9.0.0: в бланке формы № 3 в надписях стояли дефисы в середине слов (не переносы) —
+    «Подпись лица, пользо-вавшегося автомо-билем», «Но-мер по поряд-ку». Приводим к чистым
+    надписям «Подпись лица, пользовавшегося автомобилем» и «Номер по порядку» — и в базах,
+    созданных прежними версиями (и промежуточными сборками)."""
+    xs = st.get("xls_schema")
+    if not isinstance(xs, dict):
+        return
+    for side in (xs.get("s1"), xs.get("s2")):
+        if not isinstance(side, dict):
+            continue
+        rows = side.get("rows")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            cells = row[1] if isinstance(row, (list, tuple)) and len(row) > 1 else None
+            if not isinstance(cells, list):
+                continue
+            for cell in cells:
+                if not (isinstance(cell, (list, tuple)) and len(cell) > 1 and isinstance(cell[1], str)):
+                    continue
+                fixed = (cell[1].replace("пользо-вавшегося", "пользовавшегося")
+                         .replace("пользовав-шегося", "пользовавшегося")
+                         .replace("автомо-билем", "автомобилем")
+                         .replace("авто-мобилем", "автомобилем")
+                         .replace("Но-мер по по-ряд-ку", "Номер по порядку")
+                         .replace("Но-мер по поряд-ку", "Номер по порядку")
+                         .replace("по поряд-ку", "по порядку"))
+                if fixed != cell[1]:
+                    cell[1] = fixed
+
+
+def _drop_removed_features(st: dict) -> dict:
+    """v9.0.0: в программе остались только администраторы, раздела «Штрафы» больше нет.
+    Правит базу на месте: пользователи-водители и записи штрафов из базы прежних версий убираются
+    (с диска они исчезают при первом же сохранении), вид документа «Штрафы» переименовывается в «Другие».
+    Возвращает {что убрано: сколько} — пусто, если убирать нечего."""
+    global _REMOVED_NOTICE
+    users = [u for u in st.get("users") or [] if isinstance(u, dict)]
+    kept = [u for u in users if u.get("role") == "admin"]
+    fines = st.pop("fines", None) or []
+    st.pop("removedNotice", None)   # сообщение могло сохраниться в базе вместе с окном — повторно не показываем
+    st["users"] = kept
+    relabelled = 0
+    for d in st.get("savedDocuments") or []:
+        if isinstance(d, dict) and d.get("kind") == "Штрафы":
+            d["kind"] = ""
+            relabelled += 1
+    notice = {}
+    if len(users) != len(kept):
+        notice["driverUsers"] = len(users) - len(kept)
+    if fines:
+        notice["fines"] = len(fines)
+    if relabelled:
+        notice["docKinds"] = relabelled
+    if notice:
+        _REMOVED_NOTICE = notice
+    return notice
+
+
+def _read_state_file(path):
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if isinstance(data, dict) and "profiles" in data:
+        data.setdefault("_rev", 0)   # v9.0.0: номер версии базы — всегда на месте
+        _drop_removed_features(data)   # v9.0.0: только администраторы, без штрафов (правит на месте)
+        _fix_form_hyphens(data)       # v9.0.0: верные переносы в бланке — и в базах прежних версий
+        return data
+    return None
+
+
 def load_valid_state():
-    for path in (DB_FILE, INIT_FILE):
-        if os.path.exists(path) and os.path.getsize(path) > 50:
+    global _DB_CORRUPT
+    with _STATE_LOCK:
+        if os.path.exists(DB_FILE):     # любой непрочитанный файл — порча, в том числе короткий после сбоя
+            bad = False
             try:
-                with open(path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                if isinstance(data, dict) and "profiles" in data:
+                data = _read_state_file(DB_FILE)
+                if data is not None:
+                    return data
+                bad = True
+            except Exception:
+                bad = True
+            if bad and not _DB_CORRUPT:
+                # v9.0.0: битый файл не подменяется пустым молча — сохраняем его рядом и показываем предупреждение
+                _DB_CORRUPT = True
+                _save_corrupt_copy()
+        if os.path.exists(INIT_FILE) and os.path.getsize(INIT_FILE) > 50:
+            try:
+                data = _read_state_file(INIT_FILE)
+                if data is not None:
                     return data
             except Exception:
                 pass
-    return {}
+        return {}
 
 
 def save_valid_state(payload: dict):
-    os.makedirs(os.path.dirname(DB_FILE), exist_ok=True)
-    existing = load_valid_state()
-    if "xls_schema" not in payload and "xls_schema" in existing:
-        payload["xls_schema"] = existing["xls_schema"]
-    if "dwg_previews" not in payload and "dwg_previews" in existing:
-        payload["dwg_previews"] = existing["dwg_previews"]
-    if "adminSetupCompleted" not in payload and "adminSetupCompleted" in existing:
-        payload["adminSetupCompleted"] = existing["adminSetupCompleted"]
-    if "headerTemplates" not in payload and "headerTemplates" in existing:
-        payload["headerTemplates"] = existing["headerTemplates"]
-    payload["appVersion"] = APP_VERSION
-    with open(DB_FILE, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
+    global _CORRUPT_REPLACED, _REMOVED_NOTICE
+    # v9.0.0: пользователи-водители и штрафы в базу не возвращаются — даже от страницы прежней версии
+    dropped = _drop_removed_features(payload)
+    # v9.0.0: запись через временный файл с заменой — файл на диске всегда либо прежний целиком, либо новый;
+    # все записи и чтения базы — под одним замком
+    with _STATE_LOCK:
+        existing = load_valid_state()
+        if "xls_schema" not in payload and "xls_schema" in existing:
+            payload["xls_schema"] = existing["xls_schema"]
+        if "dwg_previews" not in payload and "dwg_previews" in existing:
+            payload["dwg_previews"] = existing["dwg_previews"]
+        if "adminSetupCompleted" not in payload and "adminSetupCompleted" in existing:
+            payload["adminSetupCompleted"] = existing["adminSetupCompleted"]
+        if "headerTemplates" not in payload and "headerTemplates" in existing:
+            payload["headerTemplates"] = existing["headerTemplates"]
+        if "_rev" not in payload:
+            payload["_rev"] = existing.get("_rev") or 0
+        payload["appVersion"] = APP_VERSION
+        _REMOVED_NOTICE = dropped   # база перезаписана без убранного — сообщать больше не о чем
+        os.makedirs(os.path.dirname(DB_FILE), exist_ok=True)
+        tmp = DB_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        if os.path.exists(DB_FILE):
+            # v9.0.0: если на диске ещё лежит непрочитавшаяся база — её копию (.bak) не трогаем:
+            # там последняя рабочая версия. Сам битый файл храним рядом как .corrupt-<дата>
+            if _DB_CORRUPT and not _CORRUPT_REPLACED:
+                _save_corrupt_copy()
+            else:
+                try:
+                    shutil.copy2(DB_FILE, DB_FILE + ".bak")
+                except Exception:
+                    pass
+        os.replace(tmp, DB_FILE)
+        _CORRUPT_REPLACED = True
 
 
 def xml_esc(s):
@@ -481,9 +628,10 @@ def get_version():
     st = load_valid_state()
     return {
         "version": APP_VERSION,
-        "release_date": "2026-11-17",
+        "release_date": "2026-12-07",
         "has_saved_db": os.path.exists(DB_FILE),
         "adminSetupCompleted": bool(st.get("adminSetupCompleted", False)),
+        "dbCorrupt": _DB_CORRUPT,
     }
 
 
@@ -510,10 +658,6 @@ _SESS_LOCK = threading.Lock()
 _SESSIONS = {}  # v8.2.0: ключ — SHA-256 от токена (сам токен на диске не хранится)
 _PUBLIC_API = {"/api/version", "/api/update/check", "/api/auth/login", "/api/auth/setup",
                "/api/auth/logout", "/api/auth/me", "/api/auth/forgot", "/api/auth/reset"}
-# что можно водителю (метод, путь или префикс пути, заканчивающийся на «/»)
-_DRIVER_ALLOWED = [("GET", "/api/state"), ("POST", "/api/export/docx"), ("POST", "/api/export/xlsx"),
-                   ("GET", "/api/documents/download/"), ("GET", "/api/documents/text/"), ("GET", "/api/deadlines"),
-                   ("POST", "/api/auth/change-password")]
 # v8.2.0: программа на одном компьютере (exe) слушает только 127.0.0.1 — тогда принимаем запросы
 # только с адресом 127.0.0.1/localhost (защита от «DNS rebinding»: чужой сайт не достучится до программы)
 LOCAL_ONLY = os.environ.get("PUTEVKA_LOCAL_ONLY") == "1"
@@ -572,6 +716,15 @@ def _is_admin(u) -> bool:
     return bool(u) and u.get("role") == "admin"
 
 
+def _https_request(request: Request) -> bool:
+    """Запрос пришёл по HTTPS — прямо или через обратный прокси (X-Forwarded-Proto).
+    v9.0.0: за прокси с HTTPS сеанс раньше ставился без флага Secure, и браузер мог отправить его по HTTP."""
+    if request.url.scheme == "https":
+        return True
+    proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    return proto == "https"
+
+
 def _session_user(request: Request):
     tok = request.cookies.get(SESSION_COOKIE)
     if not tok:
@@ -610,13 +763,6 @@ def _drop_user_sessions(uid: str):
         for k in [k for k, v in _SESSIONS.items() if v.get("uid") == uid]:
             _SESSIONS.pop(k, None)
         _sessions_save()
-
-
-def _driver_may(method: str, path: str) -> bool:
-    for m, p in _DRIVER_ALLOWED:
-        if m == method and (path == p or (p.endswith("/") and path.startswith(p))):
-            return True
-    return False
 
 
 # --- v8.2.0: пароли с солью (PBKDF2-SHA256) вместо голого SHA-256 -------------------------
@@ -706,8 +852,9 @@ async def _auth_guard(request: Request, call_next):
         if not u:
             return JSONResponse({"status": "error", "detail": "Требуется вход в программу",
                                  "message": "Требуется вход в программу"}, status_code=401)
-        if not _is_admin(u) and not _driver_may(request.method, path):
-            msg = "Недостаточно прав: водителю доступны только просмотр и печать своих путевых листов"
+        if not _is_admin(u):
+            # v9.0.0: в программе только администраторы. Сеанс, оставшийся от пользователя-водителя, закрыт
+            msg = "Требуется вход администратора"
             return JSONResponse({"status": "error", "detail": msg, "message": msg}, status_code=403)
         request.state.user = u
     resp = await call_next(request)
@@ -723,52 +870,74 @@ async def _auth_guard(request: Request, call_next):
     return resp
 
 
-def _strip_state_for(u: dict, st: dict) -> dict:
-    if _is_admin(u):
-        st["users"] = [_public_user(x) for x in st.get("users", []) or []]
-        return st
-    st["users"] = [_public_user(u)]
-    pid = u.get("assignedProfileId")
-    if pid and pid != "ALL":
-        st["profiles"] = [p for p in st.get("profiles", []) or [] if p.get("id") == pid]
-        st["savedDocuments"] = [d for d in st.get("savedDocuments", []) or [] if d.get("profileId") == pid]
-        st["fines"] = [f for f in st.get("fines", []) or [] if f.get("profileId") == pid]
+def _public_state(st: dict) -> dict:
+    """База для окна: пароли пользователей в браузер не отдаются (только признак «задан»)."""
+    st["users"] = [_public_user(x) for x in st.get("users", []) or []]
+    if _REMOVED_NOTICE:
+        st["removedNotice"] = dict(_REMOVED_NOTICE)
     return st
 
 
 @app.get("/api/state")
 def get_state(request: Request):
-    return _strip_state_for(request.state.user, load_valid_state())
+    return _public_state(load_valid_state())
 
 
 @app.post("/api/state")
 def save_state(request: Request, payload: dict = Body(...)):
     if not isinstance(payload, dict) or not isinstance(payload.get("profiles"), list):
         raise HTTPException(status_code=400, detail="Некорректные данные: нет списка профилей — база не перезаписана")
-    existing = load_valid_state()
-    # пароли: браузер их не видит; новый пароль приходит один раз в newPassword и хэшируется здесь
-    old_users = {x.get("id"): x for x in existing.get("users", []) or []}
+    if payload.get("organization") is not None and not isinstance(payload.get("organization"), dict):
+        raise HTTPException(status_code=400, detail="Некорректные данные: организация должна быть объектом — база не перезаписана")
     changed_pw = []
-    for x in payload.get("users") or []:
-        if not isinstance(x, dict):
-            continue
-        x.pop("hasPassword", None)
-        newpw = str(x.pop("newPassword", "") or "").strip()
-        if newpw:
-            prob = password_problem(newpw, x.get("login"))
-            if prob:
-                raise HTTPException(status_code=400, detail=f"Пароль пользователя «{x.get('login') or x.get('fullName') or ''}»: {prob}. База не перезаписана.")
-            x["password"] = _make_password(newpw)
-            changed_pw.append(x.get("id"))
-        elif not x.get("password"):
-            old = old_users.get(x.get("id"))
-            if old and old.get("password"):
-                x["password"] = old["password"]
-            else:
-                x.pop("password", None)
-    if existing.get("adminSetupCompleted"):
-        payload["adminSetupCompleted"] = True
-    save_valid_state(payload)
+    with _STATE_LOCK:
+        existing = load_valid_state()
+        try:
+            cur_rev = int(existing.get("_rev") or 0)
+        except Exception:
+            cur_rev = 0
+        base_rev = payload.get("_rev")
+        if base_rev is not None and not (isinstance(base_rev, int) and not isinstance(base_rev, bool)):
+            raise HTTPException(status_code=400, detail="Некорректные данные: номер версии базы должен быть целым числом — база не перезаписана")
+        if base_rev is None and cur_rev > 0:
+            # v9.0.0: окно без номера версии — это страница прежней версии программы, оставшаяся открытой при
+            # обновлении. Базу уже сохраняла новая программа: такое окно пишет вслепую и затрёт чужие правки
+            raise HTTPException(status_code=409, detail="Страница устарела: обновите её (F5) и повторите действие — базу уже изменили после обновления.")
+        if base_rev is not None:
+            # v9.0.0: окно присылает номер версии базы, с которым работало. Не совпал — значит базу уже
+            # перезаписали из другого окна; молча затирать чужие правки нельзя
+            if base_rev != cur_rev:
+                raise HTTPException(status_code=409, detail="База уже изменена в другом окне или другим администратором. Обновите страницу, прежде чем сохранять.")
+        # пароли: браузер их не видит; новый пароль приходит один раз в newPassword и хэшируется здесь
+        old_users = {x.get("id"): x for x in existing.get("users", []) or []}
+        for x in payload.get("users") or []:
+            if not isinstance(x, dict):
+                continue
+            x.pop("hasPassword", None)
+            newpw = str(x.pop("newPassword", "") or "").strip()
+            if newpw:
+                prob = password_problem(newpw, x.get("login"))
+                if prob:
+                    raise HTTPException(status_code=400, detail=f"Пароль пользователя «{x.get('login') or x.get('fullName') or ''}»: {prob}. База не перезаписана.")
+                x["password"] = _make_password(newpw)
+                changed_pw.append(x.get("id"))
+            elif not x.get("password"):
+                old = old_users.get(x.get("id"))
+                if old and old.get("password"):
+                    x["password"] = old["password"]
+                else:
+                    x.pop("password", None)
+        if existing.get("adminSetupCompleted"):
+            payload["adminSetupCompleted"] = True
+        if payload.get("adminSetupCompleted"):
+            # v9.0.0: последнего администратора нельзя отключить или удалить — иначе войти
+            # в управление будет некому, а создание администратора закрыто
+            admins = [x for x in payload.get("users") or []
+                      if isinstance(x, dict) and x.get("role") == "admin" and x.get("active") is not False and x.get("password")]
+            if not admins:
+                raise HTTPException(status_code=400, detail="Нельзя отключить или удалить последнего администратора — база не перезаписана")
+        payload["_rev"] = _next_rev(cur_rev)
+        save_valid_state(payload)
     me = getattr(request.state, "user", {}) or {}
     for uid in changed_pw:
         _set_weak(uid, False)
@@ -779,6 +948,7 @@ def save_state(request: Request, payload: dict = Body(...)):
         "status": "ok",
         "saved_at": datetime.datetime.now().isoformat(),
         "version": APP_VERSION,
+        "rev": payload.get("_rev"),
     }
 
 
@@ -793,43 +963,41 @@ def setup_admin(request: Request, payload: dict = Body(...)):
     if prob:
         raise HTTPException(status_code=400, detail=prob)
 
-    st = load_valid_state()
-    users = st.get("users", []) or []
-    if st.get("adminSetupCompleted") and any(u.get("role") == "admin" and u.get("password") for u in users):
-        raise HTTPException(status_code=403, detail="Администратор уже настроен — войдите под своим логином")
-    admin_user = None
-    for u in users:
-        if u.get("role") == "admin":
-            u["login"] = login
-            u["password"] = _make_password(password)
-            u["fullName"] = full_name
-            u["shortName"] = full_name
-            u["active"] = True
-            admin_user = u
-            break
-    if not admin_user:
-        admin_user = {
-            "id": "usr_admin",
-            "login": login,
-            "password": _make_password(password),
-            "role": "admin",
-            "fullName": full_name,
-            "shortName": full_name,
-            "assignedProfileId": "ALL",
-            "canEditSettings": True,
-            "canEditFuel": True,
-            "canExportXls": True,
-            "active": True,
-        }
-        users.insert(0, admin_user)
-    st["users"] = users
-    st["adminSetupCompleted"] = True
-    save_valid_state(st)
+    with _STATE_LOCK:
+        st = load_valid_state()
+        users = st.get("users", []) or []
+        if st.get("adminSetupCompleted") and any(u.get("role") == "admin" and u.get("password") for u in users):
+            raise HTTPException(status_code=403, detail="Администратор уже настроен — войдите под своим логином")
+        admin_user = None
+        for u in users:
+            if u.get("role") == "admin":
+                u["login"] = login
+                u["password"] = _make_password(password)
+                u["fullName"] = full_name
+                u["shortName"] = full_name
+                u["active"] = True
+                admin_user = u
+                break
+        if not admin_user:
+            admin_user = {
+                "id": "usr_admin",
+                "login": login,
+                "password": _make_password(password),
+                "role": "admin",
+                "fullName": full_name,
+                "shortName": full_name,
+                "active": True,
+            }
+            users.insert(0, admin_user)
+        st["users"] = users
+        st["adminSetupCompleted"] = True
+        st["_rev"] = _next_rev(st.get("_rev"))   # v9.0.0: окна со старой базой не перезапишут новую
+        save_valid_state(st)
     _set_weak(admin_user["id"], False)
     code = _new_recovery_code(admin_user["id"])
     _sec_log("admin-setup", request, login)
     resp = JSONResponse({"status": "ok", "user": _public_user(admin_user), "recoveryCode": code})
-    _start_session(resp, admin_user["id"], secure=request.url.scheme == "https")
+    _start_session(resp, admin_user["id"], secure=_https_request(request))
     return resp
 
 
@@ -855,15 +1023,23 @@ def login_user(request: Request, payload: dict = Body(...)):
         if u.get("active") is False:
             return {"status": "error", "message": "Учетная запись отключена администратором"}
         if upgrade:
-            # пароль из прошлых версий (SHA-256 без соли или открытый текст) — переводим на новый формат
-            u["password"] = _make_password(password)
-            save_valid_state(st)
+            # пароль из прошлых версий (SHA-256 без соли или открытый текст) — переводим на новый формат.
+            # v9.0.0: читаем и пишем базу под одним замком и меняем только пароль этого пользователя. Раньше
+            # писался снимок, прочитанный до замка: если в этот момент сохранялось чужое окно, его правки
+            # пропадали, а номер версии базы откатывался назад
+            with _STATE_LOCK:
+                st_now = load_valid_state()
+                for uu in st_now.get("users", []) or []:
+                    if uu.get("id") == u.get("id"):
+                        uu["password"] = _make_password(password)
+                        break
+                save_valid_state(st_now)
         weak = bool(password_problem(password, u.get("login")))
         _set_weak(u.get("id"), weak)
         _acct_ok(login)
         _sec_log("login-ok", request, login)
         resp = JSONResponse({"status": "ok", "user": _public_user(u), "mustChangePassword": weak})
-        _start_session(resp, u.get("id"), secure=request.url.scheme == "https")
+        _start_session(resp, u.get("id"), secure=_https_request(request))
         return resp
     _login_failed(ip)
     _acct_failed(login, request)
@@ -893,17 +1069,6 @@ def auth_me(request: Request):
     return {"status": "ok", "user": _public_user(u), "mustChangePassword": bool((sec.get("weak") or {}).get(u.get("id"))),
             "hasRecoveryCode": bool((sec.get("recovery") or {}).get(u.get("id"))), "mailReady": _smtp_ready()}
 
-
-def _doc_allowed(request: Request, stored_name: str) -> bool:
-    """Водитель видит только документы своего профиля."""
-    u = getattr(request.state, "user", None)
-    if _is_admin(u):
-        return True
-    pid = (u or {}).get("assignedProfileId")
-    if not pid or pid == "ALL":
-        return True
-    st = load_valid_state()
-    return any(d.get("storedName") == stored_name and d.get("profileId") == pid for d in st.get("savedDocuments", []) or [])
 
 
 
@@ -1274,13 +1439,20 @@ def extract_receipts_from_rows(rows: list, sheet_name: str, azs_locs: list, defa
 def parse_fuel_upload(payload: dict = Body(...)):
     filename = str(payload.get("filename") or "upload.xlsx").strip()
     b64 = str(payload.get("contentBase64") or "").strip()
-    default_year = int(payload.get("defaultYear") or 2026)
-    default_month = int(payload.get("defaultMonth") or 9)
+    try:
+        default_year = int(payload.get("defaultYear") or 2026)
+        default_month = int(payload.get("defaultMonth") or 9)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Год и месяц ведомости должны быть числами")
 
     if not b64:
         raise HTTPException(status_code=400, detail="Пустой файл")
 
-    raw_bytes = base64.b64decode(b64)
+    # v9.0.0: файл в повреждённой кодировке — объяснение, а не сбой сервера (как при загрузке документов)
+    try:
+        raw_bytes = base64.b64decode(b64)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Некорректное содержимое файла")
     st = load_valid_state()
     azs_locs = [l for l in st.get("locations", []) if l.get("zone") == "AZS"]
 
@@ -1651,8 +1823,8 @@ def api_upd_apply():
                 'failed': ['Putevka.exe'],
                 'message': ('Не удалось скачать новый файл программы (Putevka.exe). '
                             'Обновление НЕ применено — программа продолжает работать прежней версией без изменений. '
-                            'Проверьте интернет и попробуйте ещё раз через минуту, либо запустите update.ps1 '
-                            '(правый клик → «Выполнить с помощью PowerShell»).'),
+                            'Проверьте интернет и попробуйте ещё раз через минуту, либо скачайте файл Putevka.exe '
+                            'со страницы выпуска github.com/MaksimTMB/putevka-rps/releases и запустите его вместо прежней программы.'),
             }
 
     # 1. Сначала скачиваем ВСЕ файлы во временные (до 3 попыток на файл).
@@ -1777,7 +1949,6 @@ DOC_KIND_RULES = [
     ("car", "СТС", [r"свидетельств\w*\s+о\s+регистрации\s+(?:тс|транспортн)", r"\bстс\b", r"\bsts\b"]),
     ("car", "Техосмотр (диагностическая карта)", [r"диагностическ\w*\s+карт", r"техосмотр", r"технического\s+осмотра", r"\btehosmotr\b", r"\bdiagnostic"]),
     ("car", "Ремонт и обслуживание", [r"заказ[\s-]*наряд", r"\bремонт", r"техническ\w*\s+обслуживан", r"сервисн\w*\s+книжк", r"замена\s+масла", r"\bremont\b"]),
-    ("car", "Штрафы", [r"постановлени\w*\s+(?:по\s+делу|об\s+административн)", r"\bштраф", r"\bshtraf"]),
     ("car", "Договоры на автомобиль", [r"договор\w*\s+(?:аренды|купли)[\s\w-]{0,30}(?:транспорт|автомоб|\bтс\b)", r"акт\w*\s+при[её]ма[\s-]+передачи\s+(?:транспорт|автомоб)"]),
     ("driver", "Водительское удостоверение", [r"водительск\w*\s+удостоверен", r"\bв/?у\b", r"\bправа\b", r"\bвод\.?\s*удост", r"\bprava\b", r"\bvu\b", r"voditel\w*\s*udost"]),
     ("driver", "Медицинские документы", [r"медицинск\w*\s+(?:заключен|справк|осмотр|освидетельств)", r"медсправк", r"медосмотр", r"003[\s-]*в/?у", r"\bmed(?:spravka)?\b"]),
@@ -1959,7 +2130,9 @@ def doc_match_profile(text: str, profiles: list, extra_hints: list = None):
         return "", "", {}
     best = max(scores.values())
     top = [pid for pid, sc in scores.items() if sc == best]
-    if len(top) != 1 or best < 4:
+    # v9.0.0: одной фамилии мало — среди водителей есть однофамильцы. Уверенно только ФИО,
+    # фамилия с инициалами, номер ВУ, СНИЛС или госномер (7 и больше); иначе документ «требует проверки»
+    if len(top) != 1 or best < 7:
         return "", "несколько совпадений" if len(top) > 1 else "", scores
     return top[0], why[top[0]], scores
 
@@ -2034,10 +2207,6 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
         except Exception:
             pass
 
-    # v8.2.0: постановления и выписки штрафов — раздел «Документы автомобиля / Штрафы» + разобранные штрафы
-    fines = parse_fines_text(text) if re.search(r"постановлен|штраф|уин|коап|12\.\d", both) else []
-    fines = [f for f in fines if f.get("uin") or (f.get("amount") and f.get("article"))]
-
     wb_strong = hits(WAYBILL_STRONG, both)
     wb_weak = hits(WAYBILL_WEAK, both)
     rc_words = hits(RECEIPTS_WORDS, both)
@@ -2046,9 +2215,6 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
     if wb_strong:
         category = "waybills"
         reasons.append("форма путевого листа (ОКУД 0345001)")
-    elif fines:
-        category, kind = "car", "Штрафы"
-        reasons.append(f"найдено штрафов: {len(fines)}")
     elif receipts and (len(receipts) >= 2 or rc_words):
         category = "receipts"
         reasons.append(f"найдено чеков АЗС: {len(receipts)}")
@@ -2086,11 +2252,6 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
         profile_id, how, scores = doc_match_profile(name_text, profiles)
         if profile_id:
             how = "по заголовку файла"
-    if fines:
-        _fines_with_profiles(fines, profiles)
-        owners = {pid for f in fines for pid in f.get("carProfileIds") or []}
-        if len(owners) == 1:
-            profile_id, how = next(iter(owners)), "госномер/СТС в постановлении"
     named = {k: v for k, v in receipt_profiles.items() if k}
     if len(named) >= 2:
         profile_id, how = "", "чеки нескольких водителей"
@@ -2160,7 +2321,6 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
         "receiptsCount": len(receipts),
         "receiptProfiles": receipt_profiles,
         "receipts": receipts if category == "receipts" else [],
-        "fines": fines,
         "textChars": len(text.strip()),
     }
 
@@ -2227,23 +2387,22 @@ def documents_upload(payload: dict = Body(...)):
         "date": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "sha1": hashlib.sha1(raw).hexdigest(),
     }
-    receipts, fines = [], []
+    receipts = []
     if payload.get("category") in DOC_CATEGORY_LABELS and not auto:
         cat = payload.get("category")
         meta.update({"category": cat, "categoryLabel": DOC_CATEGORY_LABELS[cat], "kind": str(payload.get("kind") or "")[:80],
                      "year": 0, "month": 0, "validUntil": str(payload.get("validUntil") or "")[:10], "needsReview": False,
                      "confidence": "high", "reasons": [str(payload.get("reason") or "загружен в карточку водителя")[:120]]})
-        return {"status": "ok", "document": meta, "receipts": [], "fines": []}
+        return {"status": "ok", "document": meta, "receipts": []}
     if auto:
         cls = classify_document(filename, raw, str(payload.get("extractedText") or ""), None,
                                 profile_id, int(payload.get("fallbackYear") or 0), int(payload.get("fallbackMonth") or 0))
         receipts = cls.pop("receipts", [])
-        fines = cls.pop("fines", [])
         meta.update(cls)
         meta["type"] = {"receipts": "receipt", "waybills": "waybill"}.get(cls["category"], "document")
     else:
         meta.update(_doc_meta_from_type(doc_type, period_key))
-    return {"status": "ok", "document": meta, "receipts": receipts, "fines": fines}
+    return {"status": "ok", "document": meta, "receipts": receipts}
 
 
 @app.post("/api/documents/reclassify")
@@ -2258,9 +2417,8 @@ def documents_reclassify(payload: dict = Body(...)):
     cls = classify_document(str(payload.get("fileName") or safe), raw, str(payload.get("extractedText") or ""), None,
                             str(payload.get("fallbackProfileId") or ""), int(payload.get("fallbackYear") or 0), int(payload.get("fallbackMonth") or 0))
     receipts = cls.pop("receipts", [])
-    fines = cls.pop("fines", [])
     cls["sha1"] = hashlib.sha1(raw).hexdigest()
-    return {"status": "ok", "classification": cls, "receipts": receipts, "fines": fines}
+    return {"status": "ok", "classification": cls, "receipts": receipts}
 
 
 @app.post("/api/documents/zip")
@@ -2302,8 +2460,6 @@ def documents_zip(payload: dict = Body(...)):
 def documents_text(stored_name: str, request: Request):
     """Текст документа для предпросмотра (Word, таблицы, текстовые файлы)."""
     safe = os.path.basename(stored_name)
-    if not _doc_allowed(request, safe):
-        raise HTTPException(status_code=403, detail="Нет доступа к этому документу")
     path = os.path.join(DOCS_DIR, safe)
     if not safe or not os.path.isfile(path):
         raise HTTPException(status_code=404, detail="Файл не найден")
@@ -2315,7 +2471,7 @@ def documents_text(stored_name: str, request: Request):
 @app.get("/api/documents/download/{stored_name}")
 def documents_download(stored_name: str, request: Request, inline: int = 0, name: str = ""):
     safe = os.path.basename(stored_name)
-    if not safe or not _doc_allowed(request, safe):
+    if not safe:
         raise HTTPException(status_code=403, detail="Нет доступа к этому документу")
     path = os.path.join(DOCS_DIR, safe)
     if not os.path.isfile(path):
@@ -2350,134 +2506,7 @@ def documents_delete(payload: dict = Body(...)):
 
 
 # =====================================================================================
-# v8.2.0 — ШТРАФЫ: разбор постановлений и текста проверки (ГИБДД, Госуслуги, банк)
-# Автоматической бесплатной проверки по госномеру/СТС нет (сайт ГИБДД — с капчей, официального API нет),
-# поэтому штрафы приходят из документов (PDF/фото постановления) и из текста страницы проверки,
-# который пользователь копирует сам. Разбор — здесь, привязка к машине/водителю — в программе.
-# =====================================================================================
-_PLATE_LETTERS = "АВЕКМНОРСТУХABEKMHOPCTYX"
-_PLATE_RE = re.compile(r"(?<![0-9A-Za-zА-Яа-я])([" + _PLATE_LETTERS + r"])\s?(\d{3})\s?([" + _PLATE_LETTERS + r"]{2})\s?(\d{2,3})(?![0-9])", re.I)
-_UIN_RE = re.compile(r"(?<!\d)(\d(?:[\s ]?\d){19}(?:(?:[\s ]?\d){5})?)(?!\d)")
-_DATE_RE = r"(0?[1-9]|[12]\d|3[01])[./](0?[1-9]|1[0-2])[./](20[2-3]\d)"
-
-
-def _fine_date(m):
-    return f"{int(m.group(3)):04d}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
-
-
-def _money(s):
-    s = re.sub(r"[\s ]", "", s or "").replace(",", ".")
-    try:
-        return round(float(s), 2)
-    except ValueError:
-        return None
-
-
-def parse_fines_text(text: str) -> list:
-    t = (text or "").replace("\r", "")
-    if not t.strip():
-        return []
-    # УИН — 20 или 25 цифр (у ГИБДД начинается с 188…); номера длиннее/короче пропускаем
-    uins = []
-    for m in _UIN_RE.finditer(t):
-        d = re.sub(r"\D", "", m.group(1))
-        if len(d) in (20, 25) and d not in [u for u, _, _ in uins]:
-            ctx = t[max(0, m.start() - 60):m.start()].lower()
-            if d.startswith("188") or "уин" in ctx or "постановлен" in ctx or "идентификатор" in ctx:
-                uins.append((d, m.start(), m.end()))
-    blocks = []
-    if uins:
-        for i, (u, a, b) in enumerate(uins):
-            prev_end = uins[i - 1][2] if i else 0
-            end = uins[i + 1][1] if i + 1 < len(uins) else min(len(t), b + 1500)
-            # данные штрафа — сначала ПОСЛЕ его УИН (до следующего), иначе в коротком куске ПЕРЕД ним
-            blocks.append((u, t[b:end], t[max(prev_end, a - 350):a]))
-    elif re.search(r"постановлен|штраф", t, re.I) and re.search(r"12\.\d", t):
-        blocks.append(("", t, ""))
-    out = []
-    for uin, after, before in blocks:
-        f = {"uin": uin}
-        # запись вида «номер → данные» (ГИБДД, постановление): кусок перед номером — чужой штраф
-        if re.search(r"\d\s*(?:руб|₽)", after, re.I):
-            before = ""
-
-        def find(pattern, flags=re.I):
-            return re.search(pattern, after, flags) or (re.search(pattern, before, flags) if before else None)
-
-        m = find(r"(?:дат[аы]\s+(?:и\s+время\s+)?(?:совершения\s+)?(?:правонарушения|нарушения)|нарушени[ея]\s+от|время\s+нарушения)\D{0,25}" + _DATE_RE + r"(?:\D{0,12}?([01]?\d|2[0-3])[:.]([0-5]\d))?")
-        if not m:
-            m = find(_DATE_RE + r"\s*(?:г\.?)?\s*(?:в\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)", 0)
-        if m:
-            f["date"] = _fine_date(m)
-            if m.lastindex and m.lastindex >= 5 and m.group(4):
-                f["time"] = f"{int(m.group(4)):02d}:{m.group(5)}"
-        m = re.search(r"^\D{0,6}от\s+" + _DATE_RE, after, re.I) or find(r"(?:постановлени[ея][^\n]{0,40}?от|дата\s+постановления|вынесено)\D{0,15}" + _DATE_RE)
-        if m:
-            f["decisionDate"] = _fine_date(m)
-        m = find(r"(?:сумма\s+(?:штрафа|к\s+оплате|начисления)?|размер\s+штрафа|штраф\w*\s+в\s+размере|к\s+оплате|начислено)\D{0,20}?(\d[\d\s ]{0,9}(?:[.,]\d{1,2})?)\s*(?:руб|₽|р\.)")
-        if not m:
-            m = find(r"(\d[\d\s ]{1,9}(?:[.,]\d{2})?)\s*(?:руб|₽)")
-        if m:
-            f["amount"] = _money(m.group(1))
-        m = find(r"(?:скидк\w*|со\s+скидкой|льготн\w*)[^\n]{0,80}?до\s+" + _DATE_RE)
-        if m:
-            f["discountUntil"] = _fine_date(m)
-        m = find(r"(?:со\s+скидкой|с\s+учетом\s+скидки|сумма\s+со\s+скидкой)\D{0,20}(\d[\d\s ]{0,9}(?:[.,]\d{1,2})?)\s*(?:руб|₽)")
-        if not m:
-            m = find(r"скидк[^\n]{0,80}?до\s+" + _DATE_RE + r"\D{0,12}?(\d[\d\s ]{0,9}(?:[.,]\d{1,2})?)\s*(?:руб|₽)")
-            if m:
-                f["discountAmount"] = _money(m.group(4))
-                m = None
-        if m:
-            f["discountAmount"] = _money(m.group(1))
-        src = after if re.search(r"12\.\d", after) else before
-        m = re.search(r"(?:ст(?:атья|\.)?\s*)?(12\.\d{1,2}(?:\.\d)?)\s*(?:,?\s*ч(?:асть|\.)?\s*(\d+(?:\.\d)?))?(?:\s*коап(?:\s*рф)?)?", src, re.I)
-        if m:
-            f["article"] = m.group(1) + (f" ч.{m.group(2)}" if m.group(2) else "")
-            tail = src[m.end():m.end() + 200].split("\n")[0].strip(" -–—:.,")
-            if len(tail) >= 6 and not re.match(r"^\d", tail):
-                f["description"] = tail[:160]
-        m = find(r"место\s+(?:совершения\s+)?(?:правонарушения|нарушения)\s*[:\-]?\s*([^\n]{6,200})")
-        if m:
-            f["place"] = m.group(1).strip()[:200]
-        m = _PLATE_RE.search(after) or (_PLATE_RE.search(before) if before else None)
-        if m:
-            f["plate"] = (m.group(1) + m.group(2) + m.group(3) + m.group(4)).upper()
-        m = find(r"(?:стс|свидетельств\w*\s+о\s+регистрации(?:\s+тс)?)\D{0,20}(\d{2}\s?[0-9А-ЯA-Z]{2}\s?\d{6})")
-        if m:
-            f["sts"] = re.sub(r"\s", "", m.group(1)).upper()
-        m = re.search(r"(ЦАФАП[^\n]{0,120}|ОБ\s+ДПС[^\n]{0,120}|ГИБДД[^\n]{0,80})", after) or (re.search(r"(ЦАФАП[^\n]{0,120}|ГИБДД[^\n]{0,80})", before) if before else None)
-        if m:
-            f["issuer"] = m.group(1).strip()[:160]
-        near = after[:700].lower()
-        f["status"] = "paid" if re.search(r"(?<!не\s)оплачен|погашен|исполнен", near) and not re.search(r"не\s+оплачен|к\s+оплате", near) else "unpaid"
-        if f.get("amount") or f.get("uin"):
-            out.append(f)
-    return out
-
-
-def _fines_with_profiles(fines: list, profiles: list) -> list:
-    """Подсказка, чья машина: по госномеру или СТС из постановления."""
-    for f in fines:
-        pids = []
-        for p in profiles or []:
-            plate = _plate_norm(p.get("carPlate"))
-            sts = re.sub(r"\s", "", str(p.get("carSts") or "")).upper()
-            if (f.get("plate") and plate and _plate_norm(f["plate"]) == plate) or (f.get("sts") and sts and f["sts"] == sts):
-                pids.append(p.get("id"))
-        f["carProfileIds"] = pids
-    return fines
-
-
-@app.post("/api/fines/parse")
-def fines_parse(payload: dict = Body(...)):
-    text = str(payload.get("text") or "")[:300000]
-    st = load_valid_state()
-    return {"status": "ok", "fines": _fines_with_profiles(parse_fines_text(text), st.get("profiles", []))}
-
-
-# =====================================================================================
-# v8.2.0 — СРОКИ И НАПОМИНАНИЯ: ОСАГО, ВУ, техосмотр, медсправка, документы со сроком, штрафы
+# v8.2.0 — СРОКИ И НАПОМИНАНИЯ: ОСАГО, ВУ, техосмотр, медсправка, документы со сроком
 # В программе — список «Сроки» (/api/deadlines). По желанию — сообщения в Telegram через бота
 # владельца: токен хранится только на сервере (data/notify.json), в окно не отдаётся.
 # В сообщения идут только ФИО кратко, госномер, вид документа и дата — без СНИЛС/номеров ВУ.
@@ -2485,6 +2514,10 @@ def fines_parse(payload: dict = Body(...)):
 NOTIFY_FILE = os.path.join(DATA_DIR, "notify.json")
 _NOTIFY_LOCK = threading.Lock()
 NOTIFY_DEFAULT_DAYS = [30, 14, 7, 3, 1, 0]
+# v9.0.0: чат Telegram, в который не доставилось, пробуем дальше; после стольких неудач подряд — пауза
+TG_FAIL_PAUSE_AFTER = 3
+TG_FAIL_PAUSE_SEC = 24 * 3600
+TG_SEND_PAUSE = 0.3   # пауза между сообщениями разным чатам, чтобы бот не упёрся в лимит Telegram
 PROFILE_DEADLINE_FIELDS = [
     ("licenseValidUntil", "Водительское удостоверение", "Водительское удостоверение"),
     ("osagoUntil", "Полис ОСАГО", "Страховка (ОСАГО, КАСКО)"),
@@ -2520,7 +2553,7 @@ def _iso_date(s):
         return None
 
 
-def collect_deadlines(st: dict, today=None, profile_filter: str = "") -> list:
+def collect_deadlines(st: dict, today=None) -> list:
     today = today or datetime.date.today()
     items = []
     profiles = st.get("profiles") or []
@@ -2537,8 +2570,6 @@ def collect_deadlines(st: dict, today=None, profile_filter: str = "") -> list:
         items.append(it)
 
     for p in profiles:
-        if profile_filter and p.get("id") != profile_filter:
-            continue
         for field, label, _ in PROFILE_DEADLINE_FIELDS:
             d = _iso_date(p.get(field))
             if d:
@@ -2548,39 +2579,20 @@ def collect_deadlines(st: dict, today=None, profile_filter: str = "") -> list:
         if not d:
             continue
         p = byid.get(doc.get("profileId"))
-        if profile_filter and doc.get("profileId") != profile_filter:
-            continue
         # срок из карточки главнее: документ того же вида не дублируем
         if p and any(kind == doc.get("kind") and _iso_date(p.get(field)) for field, _, kind in PROFILE_DEADLINE_FIELDS):
             continue
         add(f"doc:{doc.get('id')}:{d}", doc.get("kind") or doc.get("fileName") or "Документ", p, d, "документ",
             {"docId": doc.get("id")})
-    for f in st.get("fines") or []:
-        if f.get("status") in ("paid", "cancelled"):
-            continue
-        p = byid.get(f.get("profileId"))
-        if profile_filter and f.get("profileId") != profile_filter:
-            continue
-        amount = f.get("amount")
-        what = f"штраф {('%g' % amount) if amount else ''} ₽".replace("  ", " ") + (f", ст. {f['article']}" if f.get("article") else "")
-        d = _iso_date(f.get("discountUntil"))
-        if d and d >= today:
-            add(f"fine:{f.get('id')}:disc:{d}", f"Скидка на {what}", p, d, "штраф", {"fineId": f.get("id"), "car": f.get("plate") or (p or {}).get("carPlate", "")})
-        dd = _iso_date(f.get("payUntil"))
-        if not dd:
-            dec = _iso_date(f.get("decisionDate"))
-            dd = dec + datetime.timedelta(days=70) if dec else None  # ≈ 10 дней на вступление в силу + 60 на оплату
-        if dd:
-            add(f"fine:{f.get('id')}:pay:{dd}", f"Оплатить {what}", p, dd, "штраф", {"fineId": f.get("id"), "car": f.get("plate") or (p or {}).get("carPlate", "")})
     items.sort(key=lambda x: x["daysLeft"])
     return items
 
 
 @app.get("/api/deadlines")
 def api_deadlines(request: Request):
-    u = request.state.user
-    pid = "" if _is_admin(u) or (u.get("assignedProfileId") in (None, "", "ALL")) else u.get("assignedProfileId")
-    return {"status": "ok", "today": datetime.date.today().isoformat(), "items": collect_deadlines(load_valid_state(), profile_filter=pid)}
+    st = load_valid_state()
+    items = collect_deadlines(st)
+    return {"status": "ok", "today": datetime.date.today().isoformat(), "items": items}
 
 
 def _tg_send(token: str, chat: str, text: str):
@@ -2638,55 +2650,57 @@ def _notify_check() -> dict:
                     continue
                 mark = str(min(ths))
             items.append(("deadline", it["key"] + "|" + mark, _deadline_line(it)))
-        byid = {p.get("id"): p for p in st.get("profiles") or []}
-        for f in st.get("fines") or []:
-            if f.get("status") in ("paid", "cancelled") or not f.get("id"):
-                continue
-            p = byid.get(f.get("profileId"))
-            parts = [f.get("plate") or (p or {}).get("carPlate", ""), f"{('%g' % f['amount']) if f.get('amount') else '?'} ₽",
-                     " ".join(x for x in (_fmt_ru(f.get("date")) if f.get("date") else "", f.get("time", "")) if x),
-                     f"ст. {f['article']}" if f.get("article") else "",
-                     f"водитель: {(p or {}).get('driverShort') or (p or {}).get('driverFull')}" if p else "водитель не определён",
-                     f"скидка до {_fmt_ru(f['discountUntil'])}" if f.get("discountUntil") else ""]
-            items.append(("fine", f"fine-new:{f.get('id')}", "• " + "; ".join(x for x in parts if x)))
 
         def build(sel):
-            fines = [x[2] for x in sel if x[0] == "fine"]
             dls = [x[2] for x in sel if x[0] == "deadline"]
-            text = ""
-            if fines:
-                text += "🚨 Новые штрафы (ПУТЁВКА):\n" + "\n".join(fines) + "\n\n"
-            if dls:
-                text += "⏰ Сроки документов (ПУТЁВКА):\n" + "\n".join(dls)
-            return text.strip()
+            return "⏰ Сроки документов (ПУТЁВКА):\n" + "\n".join(dls) if dls else ""
 
         total, errs = 0, []
-        for ch in (["tg"] if tg_on else []) + (["mail"] if mail_on else []):
-            pref = "" if ch == "tg" else "mail:"
-            pend = [x for x in items if pref + x[1] not in sent]
-            if not pend:
-                continue
-            text = build(pend)
-            ok_all = True
-            if ch == "tg":
-                for chat in tg.get("chats") or []:
-                    ok, err = _tg_send(tg["token"], str(chat), text)
-                    if not ok:
-                        ok_all = False
-                        errs.append("Telegram: " + err)
-            else:
-                ok, err = _mail_send(mc.get("notifyTo") or [], "ПУТЁВКА: сроки документов и штрафы", text, mc)
-                if not ok:
-                    ok_all = False
+        now_ts = time.time()
+        if tg_on:
+            # v9.0.0: каждый чат Telegram помнит, что ему уже отправлено. Раньше одна неудача заставляла
+            # повторять сообщение всем остальным каждые 30 минут (В13). Теперь чат, которому не доставилось,
+            # пробуем и дальше; после TG_FAIL_PAUSE_AFTER неудач подряд — пауза на сутки, потом снова.
+            # Отправленным считается только то, что действительно ушло хотя бы в один чат
+            tg_sent = cfg.setdefault("tgSent", {})   # чат → {ключ напоминания: дата}
+            tg_fail = cfg.setdefault("tgFail", {})   # чат → {"n": неудач подряд, "at": время последней}
+            for chat in tg.get("chats") or []:
+                cid = str(chat)
+                f = tg_fail.get(cid) or {}
+                fails_n = int(f.get("n") or 0)
+                if fails_n >= TG_FAIL_PAUSE_AFTER and now_ts - float(f.get("at") or 0) < TG_FAIL_PAUSE_SEC:
+                    errs.append(f"Telegram: чат {cid} пропущен — {fails_n} неудач подряд, повтор через сутки")
+                    continue
+                mine = [x for x in items if x[1] not in (tg_sent.get(cid) or {})]
+                if not mine:
+                    continue
+                ok, err = _tg_send(tg["token"], cid, build(mine))
+                if ok:
+                    tg_sent.setdefault(cid, {})
+                    for x in mine:
+                        tg_sent[cid][x[1]] = today.isoformat()
+                    tg_fail.pop(cid, None)
+                    total += len(mine)
+                else:
+                    tg_fail[cid] = {"n": fails_n + 1, "at": now_ts}
+                    errs.append("Telegram: " + err)
+                time.sleep(TG_SEND_PAUSE)
+        if mail_on:
+            pend = [x for x in items if "mail:" + x[1] not in sent]
+            if pend:
+                ok, err = _mail_send(mc.get("notifyTo") or [], "ПУТЁВКА: сроки документов", build(pend), mc)
+                if ok:
+                    for x in pend:
+                        sent["mail:" + x[1]] = today.isoformat()
+                    total += len(pend)
+                else:
                     errs.append("почта: " + err)
-            if ok_all:
-                for x in pend:
-                    sent[pref + x[1]] = today.isoformat()
-                total += len(pend)
         cfg["lastRun"] = datetime.datetime.now().isoformat(timespec="seconds")
         cfg["lastError"] = "; ".join(sorted(set(errs)))
         cutoff = (today - datetime.timedelta(days=400)).isoformat()
         cfg["sent"] = {k: v for k, v in sent.items() if v >= cutoff}
+        if isinstance(cfg.get("tgSent"), dict):
+            cfg["tgSent"] = {cid: {k: v for k, v in dct.items() if v >= cutoff} for cid, dct in cfg["tgSent"].items() if isinstance(dct, dict)}
         _notify_save(cfg)
         return {"sent": total, "error": cfg["lastError"]}
 
@@ -2750,7 +2764,7 @@ def notify_test():
     if not tg.get("token") or not tg.get("chats"):
         return {"status": "error", "message": "Сначала укажите токен бота и хотя бы один чат"}
     res = [{"chat": c, "ok": ok, "error": err} for c in tg["chats"]
-           for ok, err in [_tg_send(tg["token"], str(c), "✅ ПУТЁВКА: проверка уведомлений. Сюда будут приходить напоминания о сроках ОСАГО, ВУ, документов и о новых штрафах.")]]
+           for ok, err in [_tg_send(tg["token"], str(c), "✅ ПУТЁВКА: проверка уведомлений. Сюда будут приходить напоминания о сроках ОСАГО, ВУ и документов.")]]
     return {"status": "ok" if all(r["ok"] for r in res) else "error", "results": res}
 
 
@@ -2766,7 +2780,7 @@ def notify_run():
 #  • сеанс закрывается после 24 ч бездействия (и через 7 дней в любом случае);
 #  • код восстановления администратора (выдаётся при первичной настройке, меняется в «Настройках»);
 #  • сброс пароля кодом из письма — почта своего ящика (SMTP: Яндекс, Mail.ru, Gmail и др.);
-#  • та же почта — для напоминаний о сроках и штрафах (вместе с Telegram или вместо него);
+#  • та же почта — для напоминаний о сроках (вместе с Telegram или вместо него);
 #  • выгрузка всей базы одним файлом, загрузка на другом компьютере, чистая база; ежедневная копия.
 # Секреты (хэши кодов, пароль почты) — в отдельных файлах data/, браузер их не получает.
 # =====================================================================================
@@ -2915,12 +2929,13 @@ def _set_weak(uid: str, weak: bool):
 
 
 def _set_user_password(uid: str, new_pw: str) -> dict:
-    st = load_valid_state()
-    u = next((x for x in st.get("users", []) or [] if x.get("id") == uid), None)
-    if not u:
-        raise HTTPException(status_code=404, detail="Пользователь не найден")
-    u["password"] = _make_password(new_pw)
-    save_valid_state(st)
+    with _STATE_LOCK:
+        st = load_valid_state()
+        u = next((x for x in st.get("users", []) or [] if x.get("id") == uid), None)
+        if not u:
+            raise HTTPException(status_code=404, detail="Пользователь не найден")
+        u["password"] = _make_password(new_pw)
+        save_valid_state(st)
     _set_weak(uid, False)
     _drop_user_sessions(uid)
     return u
@@ -3071,7 +3086,7 @@ def mail_test(request: Request, payload: dict = Body(default={})):
         to = (c.get("notifyTo") or [""])[0] or c.get("fromAddr") or c.get("user") or ""
     ok, err = _mail_send(to, "ПУТЁВКА: проверка почты",
                          "Это проверочное письмо программы «Путёвка».\n\nСюда будут приходить коды для сброса пароля и, если "
-                         "включено, напоминания о сроках документов и о новых штрафах.\n")
+                         "включено, напоминания о сроках документов.\n")
     with _SEC_LOCK:
         c = _smtp_load()
         c["lastError"] = err
@@ -3098,7 +3113,7 @@ def auth_change_password(request: Request, payload: dict = Body(...)):
     _set_user_password(u["id"], new)
     _sec_log("password-changed", request, u.get("login"))
     resp = JSONResponse({"status": "ok", "message": "Пароль изменён"})
-    _start_session(resp, u["id"], secure=request.url.scheme == "https")
+    _start_session(resp, u["id"], secure=_https_request(request))
     return resp
 
 
@@ -3272,6 +3287,7 @@ def _safe_member(name: str) -> bool:
 
 @app.post("/api/backup/import")
 async def backup_import(request: Request):
+    global _CORRUPT_REPLACED, _DB_CORRUPT
     try:
         pw = base64.b64decode(request.headers.get("x-confirm-password-b64") or "").decode("utf-8")
     except Exception:
@@ -3312,7 +3328,9 @@ async def backup_import(request: Request):
             if not any(x.get("role") == "admin" and x.get("password") and x.get("active") is not False
                        for x in st.get("users") or [] if isinstance(x, dict)):
                 raise HTTPException(status_code=400, detail="В загружаемой базе нет администратора с паролем — войти в неё будет нельзя")
-            with _BACKUP_LOCK:
+            # v9.0.0: база, лежащая в копии, — не более свежая, чем та, что сейчас на диске
+            st["_rev"] = _next_rev(max(_rev_of(st), _rev_of(load_valid_state())))
+            with _BACKUP_LOCK, _STATE_LOCK:
                 before = _backup_make("before-import")
                 new_docs = DOCS_DIR + ".import"
                 shutil.rmtree(new_docs, ignore_errors=True)
@@ -3327,6 +3345,8 @@ async def backup_import(request: Request):
                 with open(DB_FILE + ".import", "w", encoding="utf-8") as f:
                     json.dump(st, f, ensure_ascii=False, indent=2)
                 os.replace(DB_FILE + ".import", DB_FILE)
+                _CORRUPT_REPLACED = True   # на диске снова рабочая база
+                _DB_CORRUPT = False        # предупреждение в окне больше не нужно
                 if "security.json" in names:
                     with open(SECURITY_FILE + ".import", "wb") as f:
                         f.write(zf.read("security.json"))
@@ -3356,10 +3376,12 @@ async def backup_import(request: Request):
 
 @app.post("/api/backup/reset")
 def backup_reset(request: Request, payload: dict = Body(...)):
+    global _CORRUPT_REPLACED, _DB_CORRUPT, _REMOVED_NOTICE
     _confirm_admin_password(request, str(payload.get("password") or ""))
     if str(payload.get("confirm") or "").strip().upper() not in ("ОЧИСТИТЬ", "ОЧИСТИТЬ БАЗУ"):
         raise HTTPException(status_code=400, detail="Для подтверждения введите слово ОЧИСТИТЬ")
-    with _BACKUP_LOCK:
+    cur_rev = _rev_of(load_valid_state())
+    with _BACKUP_LOCK, _STATE_LOCK:
         before = _backup_make("before-reset")
         tpl = INIT_FILE if os.path.exists(INIT_FILE) else os.path.join(BUNDLE_DIR, "data", "app_data.json")
         with open(tpl, "r", encoding="utf-8") as f:
@@ -3368,11 +3390,14 @@ def backup_reset(request: Request, payload: dict = Body(...)):
         st["profiles"] = []
         st["savedDocuments"] = []
         st["savedFolders"] = []
-        st["fines"] = []
+        _REMOVED_NOTICE = {}
         st["adminSetupCompleted"] = False
+        st["_rev"] = _next_rev(cur_rev)   # v9.0.0: окна со старой базой не перезапишут очищенную
         with open(DB_FILE + ".reset", "w", encoding="utf-8") as f:
             json.dump(st, f, ensure_ascii=False, indent=2)
         os.replace(DB_FILE + ".reset", DB_FILE)
+        _CORRUPT_REPLACED = True   # на диске снова рабочая база
+        _DB_CORRUPT = False        # предупреждение в окне больше не нужно
         shutil.rmtree(DOCS_DIR, ignore_errors=True)
         os.makedirs(DOCS_DIR, exist_ok=True)
         if os.path.exists(SECURITY_FILE):
