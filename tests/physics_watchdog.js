@@ -177,5 +177,116 @@ const reg = (name, cond, info) => { if (!cond) { bad++; console.log('REGRESSION-
   reg('V10-CLEARED-AFTER-EDIT', d.refueled_entered === undefined && !/влезает в бак/.test(String(d.fuel_warn || '')), d.fuel_warn);
 }
 
+// =====================================================================
+// v9.1.0: база адресов — часть программы; в базе пользователя только свои адреса и пометки «удалён» / «исключён».
+// Те же функции страницы прогоняются второй раз — со стартовыми данными как в настоящей странице (с базой адресов)
+// =====================================================================
+try {
+  const rawLine = script.split('\n').find(l => l.includes('const RAW_INIT = {')) || '';
+  const raw = JSON.parse(rawLine.slice(rawLine.indexOf('const RAW_INIT = ') + 17).trim().replace(/;$/, ''));
+  const ab = raw.address_base || {};
+  reg('V91-BASE-PRESENT', Array.isArray(ab.streets) && Array.isArray(ab.items) && ab.items.length > 10000, { streets: (ab.streets || []).length, items: (ab.items || []).length });
+  const sb = Object.assign(Object.create(null), sandbox);
+  sb.RAW_INIT = { users: [], profiles: [], locations: raw.locations, headerTemplates: [], customPairKm: {}, savedDocuments: [], address_base: ab };
+  sb.window = sb; sb.globalThis = sb;
+  vm.createContext(sb);
+  vm.runInContext(blocks.join('\n'), sb, { filename: 'extracted-index-with-base.js' });
+
+  // const/let из сценария не становятся свойствами «песочницы» — их читаем через сам сценарий
+  const K = (expr) => vm.runInContext(expr, sb);
+  const ST = K('state');
+  const all = K('ADDR_BASE');
+  const nOwn = raw.locations.length;
+  // три прежних адреса реестра есть и в базе адресов: в списке остаётся один — свой (повторов быть не должно)
+  const dups = all.filter(b => raw.locations.some(l => l.addr === b.addr)).length;
+  console.log('PHYSICS-WATCHDOG-V91: адресов в базе программы ' + all.length + ', своих в стартовой базе ' + nOwn);
+  reg('V91-BASE-BUILT', all.length === ab.items.length && all.every(x => x.base === true && x.active === true && typeof x.addr === 'string' && isFinite(x.lat) && isFinite(x.lon)), all.length);
+  reg('V91-BASE-ZONES', all.every(x => x.zone === 'GREEN' || x.zone === 'BLUE') && all.some(x => x.zone === 'GREEN') && all.some(x => x.zone === 'BLUE'), '');
+  reg('V91-BASE-UNIQUE', new Set(all.map(x => x.addr)).size === all.length, all.length - new Set(all.map(x => x.addr)).size);
+
+  // стартовая база пользователя + адреса из базы программы: свои стоят первыми, повторов нет
+  sb.applyAddressBase({});
+  const L1 = ST.locations;
+  reg('V91-OWN-FIRST', dups > 0 && L1.length === nOwn + all.length - dups && L1.slice(0, nOwn).every(l => !l.base) && L1.slice(nOwn).every(l => l.base), { total: L1.length, own: nOwn, base: all.length, dups });
+  reg('V91-NO-DUPES', new Set(L1.map(l => l.addr)).size === L1.length, L1.length - new Set(L1.map(l => l.addr)).size);
+  // «база организации» остаётся первым адресом списка — на него опирается расчёт для адресов не из реестра
+  reg('V91-FIRST-KEPT', L1[0].id === raw.locations[0].id, L1[0].id);
+  // генератору — только активные зелёная и синяя зоны, как и прежде
+  const work = L1.filter(l => l.active && (l.zone === 'GREEN' || l.zone === 'BLUE'));
+  reg('V91-WORK-SET', work.length > 10000 && work.length === all.length - dups + raw.locations.filter(l => l.active && (l.zone === 'GREEN' || l.zone === 'BLUE')).length, { work: work.length });
+
+  // пользователь удалил 3 адреса и исключил 2: в его базу попадают только свои адреса и эти две пометки
+  ST.locations.splice(nOwn + 5, 3);
+  sb.getLocationByAddr(all[10].addr).active = false;
+  sb.getLocationByAddr(all[11].addr).active = false;
+  const ov = sb.baseOverrides();
+  reg('V91-OVERRIDES', ov.hidden.length === 3 && ov.inactive.length === 2, { hidden: ov.hidden.length, inactive: ov.inactive.length });
+  const saved = { locations: ST.locations.filter(l => l && !l.base), baseHidden: ov.hidden, baseInactive: ov.inactive, geoFixVersion: K('GEO_FIX_VERSION') };
+  reg('V91-SAVE-SMALL', saved.locations.length === nOwn && JSON.stringify(saved).indexOf('"base":true') === -1, { saved: saved.locations.length, bytes: JSON.stringify(saved).length });
+
+  // перезапуск: база пользователя + база программы дают прежний список — адреса, координаты и «Исключена» на месте
+  ST.locations = JSON.parse(JSON.stringify(saved.locations));
+  ST.geoFixVersion = sb.applyStockCoordinates(saved);
+  sb.applyAddressBase(saved);
+  const L2 = ST.locations;
+  reg('V91-RELOAD-SAME', L2.length === L1.length && L2.every((l, i) => l.addr === L1[i].addr && l.active === L1[i].active && l.lat === L1[i].lat && l.lon === L1[i].lon), { before: L1.length, after: L2.length });
+  reg('V91-FIX-SKIPPED-WHEN-DONE', ST.geoFixVersion === K('GEO_FIX_VERSION'), ST.geoFixVersion);
+  reg('V91-EXCLUDED-OUT-OF-WORK', L2.filter(l => l.active && (l.zone === 'GREEN' || l.zone === 'BLUE')).length === work.length - 5, L2.length);
+
+  // пересчёт координат прежних адресов: один раз, по номеру записи и адресу; километраж созданного маршрута не трогает
+  const old = raw.locations.map(l => Object.assign({}, l, { lat: 10, lon: 10 }));
+  ST.locations = old;
+  const legKm = { from: old[3].addr, to: old[4].addr, km: 12 };
+  const v1 = sb.applyStockCoordinates({}), v2 = sb.applyStockCoordinates({ geoFixVersion: v1 });
+  const fixed = old.every(l => l.lat === raw.locations.find(s => s.id === l.id).lat && l.lon === raw.locations.find(s => s.id === l.id).lon);
+  old[0].lat = 10;
+  sb.applyStockCoordinates({ geoFixVersion: v2 });
+  reg('V91-GEOFIX-ONCE', v1 === K('GEO_FIX_VERSION') && v2 === K('GEO_FIX_VERSION') && fixed && old[0].lat === 10 && legKm.km === 12, { v1, v2, fixed });
+
+  // поиск: слова запроса начинают слова адреса, «5» не находит «15», середина слова не считается
+  reg('V91-TOKENS', JSON.stringify(sb.addrTokens('  Ул.  Ленина, 15! ')) === '["ленина","15"]' && JSON.stringify(sb.addrTokens('г. Тамбов')) === '["тамбов"]' && JSON.stringify(sb.addrTokens('5')) === '["5"]', JSON.stringify(sb.addrTokens('  Ул.  Ленина, 15! ')));
+  reg('V91-WORD-START', sb.addrTextMatches('г. тамбов, ул. ленина, 15', ['ленин', '15', 'тамб']) && !sb.addrTextMatches('г. тамбов, ул. ленина, 15', ['енина', '5', 'ленин 15', 'мск'])
+    && sb.addrTextMatches('г. тамбов, ул. ленина, 15/1', ['15', '1']) && sb.addrTextMatches('г. тамбов, ул. 15-я линия, 3', ['15', 'лин']), '');
+  ST.locations = L2;
+  const needle = ', ул. Советская, 15';
+  const probe = all.find(x => x.addr.endsWith(needle)) || all[Math.floor(all.length * 0.37)];
+  const pw = probe.addr.toLowerCase().split(/[^a-zа-яё0-9]+/).filter(Boolean);
+  const hits = sb.searchAddresses([pw[pw.length - 2].slice(0, 4), pw[pw.length - 1]], 50, true);
+  reg('V91-SEARCH-FINDS', hits.some(l => l.addr === probe.addr) && hits.every(l => l.active !== false), { probe: probe.addr, hits: hits.length });
+  // подсказки: не больше заданного числа, без повторов; точные совпадения — раньше совпадений по началу слова («15» раньше «158»)
+  const sug = sb.searchAddresses(['советская', '15'], 12, true);
+  const exactN = sug.filter(l => /советская, 15$/i.test(l.addr)).length;
+  const wide = sb.searchAddresses(['франко'], 12, true);
+  reg('V91-SEARCH-RANKED', sug.length >= 3 && exactN >= 2 && sug.slice(0, exactN).every(l => /советская, 15$/i.test(l.addr)) && sug.slice(exactN).every(l => !/советская, 15$/i.test(l.addr)) &&
+    wide.length === 12 && wide.every(l => /франко/i.test(l.addr)) && new Set(wide.map(l => l.addr)).size === 12, { sug: sug.map(l => l.addr), wide: wide.length });
+  const hiddenOne = saved.baseHidden[0];
+  reg('V91-HIDDEN-STAYS-HIDDEN', typeof hiddenOne === 'string' && !sb.getLocationByAddr(hiddenOne) && sb.getLocationByAddr(saved.baseInactive[0]).active === false, hiddenOne);
+
+  // генератор на большой базе: маршрут от базы до базы по адресам реестра, цепочка непрерывна, сумма подогнана к цели
+  const baseAddr = raw.locations.find(l => l.zone === 'BASE').addr;
+  const workLocs = L2.filter(l => l.active && (l.zone === 'GREEN' || l.zone === 'BLUE'));
+  const addrSet = new Set(workLocs.map(l => l.addr));
+  let chainsOk = true; const badChains = [];
+  for (let k = 0; k < 20; k++) {
+    const target = 20 + k * 3;
+    const legs = sb.buildChainForTargetKm(baseAddr, target, workLocs);
+    const sum = legs.reduce((s, l) => s + l.km, 0);
+    let okC = legs.length >= 2 && legs.length <= 12 && legs[0].from === baseAddr && legs[legs.length - 1].to === baseAddr && Math.abs(sum - target) <= 2;
+    for (let i = 0; okC && i < legs.length; i++) {
+      const last = i + 1 === legs.length;
+      if (legs[i].to !== (last ? baseAddr : legs[i + 1].from) || !(last ? legs[i].to === baseAddr : addrSet.has(legs[i].to)) || !(legs[i].km >= 2 && legs[i].km <= 48)) okC = false;
+    }
+    if (!okC) { chainsOk = false; badChains.push([target, sum, legs.map(l => l.km).join('+')]); }
+  }
+  reg('V91-CHAIN-FROM-BASE', chainsOk, badChains.slice(0, 3));
+  // скорость поиска: генератор обращается к реестру тысячи раз за месяц — поиск по словарю, а не перебором
+  const t0 = Date.now();
+  for (let i = 0; i < 20000; i++) sb.calcPairKmAndDuration(all[i % all.length].addr, all[(i * 7 + 3) % all.length].addr);
+  reg('V91-LOOKUP-FAST', Date.now() - t0 < 3000, Date.now() - t0);
+} catch (e) {
+  bad++;
+  console.log('REGRESSION-V91-HARNESS', e && e.message);
+}
+
 console.log(bad === 0 ? 'PHYSICS-WATCHDOG-V9-OK' : 'PHYSICS-WATCHDOG-V9-FAIL bad=' + bad);
 process.exit(bad === 0 ? 0 : 1);

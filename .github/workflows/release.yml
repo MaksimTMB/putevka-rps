@@ -1,4 +1,4 @@
-name: Build and Release v9.0.0
+name: Build and Release v9.1.0
 on:
   push:
     branches: [ main ]
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Build Verify and Publish v9.0.0
+      - name: Build Verify and Publish v9.1.0
         shell: python
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -25,14 +25,14 @@ jobs:
           subprocess.run([sys.executable, "-m", "pip", "install", "pyinstaller", "python-docx", "openpyxl", "fastapi==0.115.12", "uvicorn==0.34.0", "pydantic"], check=True)
 
           # 1. Проверка версии и сервера
-          assert pathlib.Path("version.txt").read_text(encoding="utf-8").strip() == "9.0.0", "version.txt должен содержать 9.0.0"
+          assert pathlib.Path("version.txt").read_text(encoding="utf-8").strip() == "9.1.0", "version.txt должен содержать 9.1.0"
           import server
-          assert server.APP_VERSION == "v9.0.0", "server.APP_VERSION должен быть v9.0.0"
+          assert server.APP_VERSION == "v9.1.0", "server.APP_VERSION должен быть v9.1.0"
           # v8.6.4: версия, зашитая в страницу, обязана совпадать с версией сервера — иначе
           # после обновления у всех висит плашка «Страница устарела», которую F5 не убирает (промах 01.12).
           _idx = pathlib.Path("static/index.html").read_text(encoding="utf-8")
-          assert "appVersion: 'v9.0.0'" in _idx, "static/index.html: appVersion должен быть 9.0.0 (сверяется с версией сервера)"
-          assert "<title>ПУТЁВКА v9.0.0" in _idx and "data-app-version>v9.0.0<" in _idx, "static/index.html: бейдж/заголовок версии страницы не 9.0.0"
+          assert "appVersion: 'v9.1.0'" in _idx, "static/index.html: appVersion должен быть 9.1.0 (сверяется с версией сервера)"
+          assert "<title>ПУТЁВКА v9.1.0" in _idx and "data-app-version>v9.1.0<" in _idx, "static/index.html: бейдж/заголовок версии страницы не 9.1.0"
 
           # 2. Проверка синтаксиса JavaScript клиента
           h = pathlib.Path("static/index.html").read_text(encoding="utf-8")
@@ -95,6 +95,12 @@ jobs:
           assert 'id="newReceiptLiters" value=""' in h and 'id="newReceiptTime" value=""' in h, "В чеки вернулись подставленные 30 л и 11:25 (v9.0.0)"
           assert "def _next_rev" in _srv and "def _drop_removed_features" in _srv and "def _public_state" in _srv and "def _https_request" in _srv and "/api/fines/parse" not in _srv and "_DRIVER_ALLOWED" not in _srv, "Нет защиты базы (номер версии), чистки базы при обновлении или входа только администраторов (v9.0.0)"
           assert "_DB_CORRUPT" in _srv and "status_code=409" in _srv, "Нет предупреждения о повреждённой базе и отказа затирать чужие правки (v9.0.0)"
+          # v9.1.0: база адресов — часть программы; в базе пользователя только свои адреса и пометки к адресам базы
+          assert "const ADDR_BASE = buildAddressBase();" in h and "function applyAddressBase" in h and "function baseOverrides" in h and "function getLocationByAddr" in h, "Нет базы адресов программы (v9.1.0)"
+          assert "участники OpenStreetMap" in h, "Нет указания источника адресов — открытой карты (v9.1.0)"
+          assert "locations: state.locations.filter(l => l && !l.base)" in h and "baseHidden: addrOv.hidden" in h, "Адреса из базы попали бы в базу пользователя (v9.1.0)"
+          assert 'id="filterLocSearch"' in h and 'id="locRegistryInfo"' in h and "LOC_ROWS_LIMIT" in h, "Реестр адресов не готов к тысячам адресов (v9.1.0)"
+          assert h.count('"address_base": ') == 1 and len(h) > 1300000, "В странице нет базы адресов (v9.1.0)"
           # «сторож физики»: расчёт топлива, ручные маршруты, время и чеки — на настоящих функциях страницы
           subprocess.run(["node", "tests/physics_watchdog.js"], check=True)
 
@@ -112,14 +118,14 @@ jobs:
           subprocess.run(["pyinstaller", "--noconfirm", "--clean", "--onefile", "--noconsole", "--name", "Putevka", "--icon", "putevka.ico", "--version-file", "file_version_info.txt", "--add-data", "static;static", "--add-data", "data;data", "--add-data", "version.txt;.", "desktop_app.py"], check=True)
 
           # 4. Формирование архивов релиза
-          z1 = zipfile.ZipFile("putevka_windows_desktop_app_v9_0_0.zip", "w", zipfile.ZIP_DEFLATED)
+          z1 = zipfile.ZipFile("putevka_windows_desktop_app_v9_1_0.zip", "w", zipfile.ZIP_DEFLATED)
           for f in ["dist/Putevka.exe", "update.ps1", "update.sh", "version.txt"]:
               if os.path.exists(f):
                   z1.write(f, os.path.basename(f))
           z1.close()
 
           srv_files = ["server.py", "desktop_app.py", "version.txt", "requirements.txt", "Dockerfile", "docker-compose.yml", "install.sh", "update.ps1", "static/index.html", "static/ocr/ppocr_det_v3.onnx", "static/ocr/ppocr_eslav_rec_v5.onnx", "static/ocr/ppocr_eslav_dict.txt", "static/ocr/NOTICE.txt", "static/vendor/tailwind-3.4.17.js", "static/vendor/chart-4.4.1.umd.min.js", "static/vendor/xlsx-0.20.3.full.min.js", "static/vendor/pdf-3.11.174.min.js", "static/vendor/pdf.worker-3.11.174.min.js", "static/vendor/NOTICE.txt", "data/app_data.json", "data/putevka_db.json", "templates_xls/template_0345001.xlsx"]
-          z2 = zipfile.ZipFile("putevka_server_v9_0_0.zip", "w", zipfile.ZIP_DEFLATED)
+          z2 = zipfile.ZipFile("putevka_server_v9_1_0.zip", "w", zipfile.ZIP_DEFLATED)
           for f in srv_files:
               if os.path.exists(f):
                   z2.write(f, f)
@@ -128,5 +134,5 @@ jobs:
           # 5. Архивы и exe — только в релизе (раньше коммитились в репозиторий вместе с build/ и dist/)
 
           # 6. Публикация релиза GitHub
-          subprocess.run(["gh", "release", "delete", "v9.0.0", "--yes", "--cleanup-tag"], check=False)
-          subprocess.run(["gh", "release", "create", "v9.0.0", "dist/Putevka.exe", "putevka_windows_desktop_app_v9_0_0.zip", "putevka_server_v9_0_0.zip", "install.sh", "update.ps1", "--title", "АСУ ПУТЁВКА v9.0.0 — одна организация, много водителей и машин, мастер первой настройки", "--notes", "Что нового в 9.0.0.\n\n• Одна организация: реквизиты вводятся один раз (Справочники → Организация) и сами подставляются во все путевые листы. Шаблоны шапки убраны.\n• Много водителей и машин (Справочники → Водители и автомобили): список, поиск, карточка с вкладками, кнопка «Добавить». У каждого водителя своя машина.\n• Мастер первой настройки при первом запуске: организация → машина → водитель → первый месяц.\n• База защищена: запись целиком через временный файл, предупреждение при повреждённом файле, два окна не затирают изменения друг друга, последнего администратора нельзя отключить или удалить.\n• Ручной маршрут и время не стираются при пересчёте месяца, добавлении чека и возвращении отключённого дня; правки маршрута сохраняются сами.\n• Чеки: пустые поля не превращаются в 30 л и 11:25; второй чек за день — с вопроса; загрузка ведомости предупреждает о замене чеков месяца.\n• Пользователи — только администраторы с полными правами: роль «водитель» и её личный кабинет убраны из программы.\n• Раздел «Штрафы» закрыт: реестра штрафов и разбора постановлений больше нет.\n• Документы: нечитаемый файл не обрывает пачку; «Переложить» со сроком записывает срок в карточку водителя, массовое — с подтверждением.\n• Выгрузка: ошибка называется ошибкой, а не «Выгрузка выполнена».\n\nОбновление с 8.x: при первом открытии программа сама приведёт базу к новому виду — месяцы, чеки и документы остаются на месте. Пользователи-водители, записи штрафов и вид документа «Штрафы» из базы убираются (программа один раз скажет, сколько их было); войти смогут только администраторы. Если реквизиты организации в старых карточках расходились, будет взят самый частый вариант, а список расхождений покажут один раз — сверьте на странице «Организация». Перед обновлением рекомендуется выгрузить резервную копию базы. Подробности — в CHANGELOG.md.\n\nУстановка и обновление на Linux прежние, под root: wget -nv -O- https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | bash", "--latest"], check=True)
+          subprocess.run(["gh", "release", "delete", "v9.1.0", "--yes", "--cleanup-tag"], check=False)
+          subprocess.run(["gh", "release", "create", "v9.1.0", "dist/Putevka.exe", "putevka_windows_desktop_app_v9_1_0.zip", "putevka_server_v9_1_0.zip", "install.sh", "update.ps1", "--title", "АСУ ПУТЁВКА v9.1.0 — готовая база адресов: 13 тысяч адресов Тамбова и Котовска с координатами", "--notes", "Что нового в 9.1.0.\n\n• Готовая база адресов: 13 213 адресов Тамбова, Котовска и пригородов с координатами — по данным открытой карты (© участники OpenStreetMap). Маршруты собираются из них; у каждого адреса указаны район и зона (многоквартирные дома или частный сектор и организации). Свои адреса добавляются к списку, как и раньше.\n• Координаты прежних адресов реестра пересчитаны: часть стояла на карте с ошибкой до нескольких километров. После обновления они поправятся сами, один раз; километраж у уже созданных путевых листов не меняется.\n• База не распухает: адреса из базы — часть программы и в вашей базе не хранятся. Там остаются только ваши адреса и отметки, какие адреса базы вы удалили или исключили.\n• Реестр адресов: поиск по улице и номеру дома, отбор по району, зоне и карте; список показывает 200 строк, остальные — через поиск.\n• Адрес строки маршрута выбирается из подсказок: наберите улицу или номер дома и выберите стрелками с Enter или мышью. Калькулятор километража работает так же.\n\nОбновление с 9.0.0: база сохраняется целиком, новые адреса появятся сами после первого открытия. Перед обновлением рекомендуется выгрузить резервную копию базы. Подробности — в CHANGELOG.md.\n\nУстановка и обновление на Linux прежние, под root: wget -nv -O- https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | bash", "--latest"], check=True)
