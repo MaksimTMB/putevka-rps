@@ -27,7 +27,7 @@ const blocks = [];
     }
   }
 }
-const state = { profiles: [], locations: [], fines: [] };
+const state = { profiles: [], locations: [] };
 const noop = () => {};
 const sandbox = {
   state, console, Math, Date, JSON, Number, String, Array, Object, RegExp, Boolean, isNaN, isFinite, parseInt, parseFloat,

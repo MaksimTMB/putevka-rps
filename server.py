@@ -72,11 +72,43 @@ def _save_corrupt_copy():
         return False
 
 
+_REMOVED_NOTICE = {}   # v9.0.0: что ушло из базы при переходе с прежних версий — скажем после входа
+
+
+def _drop_removed_features(st: dict) -> dict:
+    """v9.0.0: в программе остались только администраторы, раздела «Штрафы» больше нет.
+    Правит базу на месте: пользователи-водители и записи штрафов из базы прежних версий убираются
+    (с диска они исчезают при первом же сохранении), вид документа «Штрафы» переименовывается в «Другие».
+    Возвращает {что убрано: сколько} — пусто, если убирать нечего."""
+    global _REMOVED_NOTICE
+    users = [u for u in st.get("users") or [] if isinstance(u, dict)]
+    kept = [u for u in users if u.get("role") == "admin"]
+    fines = st.pop("fines", None) or []
+    st.pop("removedNotice", None)   # сообщение могло сохраниться в базе вместе с окном — повторно не показываем
+    st["users"] = kept
+    relabelled = 0
+    for d in st.get("savedDocuments") or []:
+        if isinstance(d, dict) and d.get("kind") == "Штрафы":
+            d["kind"] = ""
+            relabelled += 1
+    notice = {}
+    if len(users) != len(kept):
+        notice["driverUsers"] = len(users) - len(kept)
+    if fines:
+        notice["fines"] = len(fines)
+    if relabelled:
+        notice["docKinds"] = relabelled
+    if notice:
+        _REMOVED_NOTICE = notice
+    return notice
+
+
 def _read_state_file(path):
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
     if isinstance(data, dict) and "profiles" in data:
         data.setdefault("_rev", 0)   # v9.0.0: номер версии базы — всегда на месте
+        _drop_removed_features(data)   # v9.0.0: только администраторы, без штрафов (правит на месте)
         return data
     return None
 
@@ -108,7 +140,9 @@ def load_valid_state():
 
 
 def save_valid_state(payload: dict):
-    global _CORRUPT_REPLACED
+    global _CORRUPT_REPLACED, _REMOVED_NOTICE
+    # v9.0.0: пользователи-водители и штрафы в базу не возвращаются — даже от страницы прежней версии
+    dropped = _drop_removed_features(payload)
     # v9.0.0: запись через временный файл с заменой — файл на диске всегда либо прежний целиком, либо новый;
     # все записи и чтения базы — под одним замком
     with _STATE_LOCK:
@@ -124,6 +158,7 @@ def save_valid_state(payload: dict):
         if "_rev" not in payload:
             payload["_rev"] = existing.get("_rev") or 0
         payload["appVersion"] = APP_VERSION
+        _REMOVED_NOTICE = dropped   # база перезаписана без убранного — сообщать больше не о чем
         os.makedirs(os.path.dirname(DB_FILE), exist_ok=True)
         tmp = DB_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -590,10 +625,6 @@ _SESS_LOCK = threading.Lock()
 _SESSIONS = {}  # v8.2.0: ключ — SHA-256 от токена (сам токен на диске не хранится)
 _PUBLIC_API = {"/api/version", "/api/update/check", "/api/auth/login", "/api/auth/setup",
                "/api/auth/logout", "/api/auth/me", "/api/auth/forgot", "/api/auth/reset"}
-# что можно водителю (метод, путь или префикс пути, заканчивающийся на «/»)
-_DRIVER_ALLOWED = [("GET", "/api/state"), ("POST", "/api/export/docx"), ("POST", "/api/export/xlsx"),
-                   ("GET", "/api/documents/download/"), ("GET", "/api/documents/text/"), ("GET", "/api/deadlines"),
-                   ("POST", "/api/auth/change-password")]
 # v8.2.0: программа на одном компьютере (exe) слушает только 127.0.0.1 — тогда принимаем запросы
 # только с адресом 127.0.0.1/localhost (защита от «DNS rebinding»: чужой сайт не достучится до программы)
 LOCAL_ONLY = os.environ.get("PUTEVKA_LOCAL_ONLY") == "1"
@@ -701,13 +732,6 @@ def _drop_user_sessions(uid: str):
         _sessions_save()
 
 
-def _driver_may(method: str, path: str) -> bool:
-    for m, p in _DRIVER_ALLOWED:
-        if m == method and (path == p or (p.endswith("/") and path.startswith(p))):
-            return True
-    return False
-
-
 # --- v8.2.0: пароли с солью (PBKDF2-SHA256) вместо голого SHA-256 -------------------------
 _PBKDF2_ITER = 200_000
 
@@ -795,8 +819,9 @@ async def _auth_guard(request: Request, call_next):
         if not u:
             return JSONResponse({"status": "error", "detail": "Требуется вход в программу",
                                  "message": "Требуется вход в программу"}, status_code=401)
-        if not _is_admin(u) and not _driver_may(request.method, path):
-            msg = "Недостаточно прав: водителю доступны только просмотр и печать своих путевых листов"
+        if not _is_admin(u):
+            # v9.0.0: в программе только администраторы. Сеанс, оставшийся от пользователя-водителя, закрыт
+            msg = "Требуется вход администратора"
             return JSONResponse({"status": "error", "detail": msg, "message": msg}, status_code=403)
         request.state.user = u
     resp = await call_next(request)
@@ -812,34 +837,17 @@ async def _auth_guard(request: Request, call_next):
     return resp
 
 
-def _driver_profile_id(u: dict, st: dict) -> str:
-    """Карточка водителя, назначенная пользователю-водителю. Пусто — карточки нет: чужие данные не отдаём."""
-    pid = (u or {}).get("assignedProfileId") or ""
-    if pid == "ALL":
-        return ""
-    if not any((p or {}).get("id") == pid for p in (st or {}).get("profiles", []) or []):
-        return ""
-    return pid
-
-
-def _strip_state_for(u: dict, st: dict) -> dict:
-    if _is_admin(u):
-        st["users"] = [_public_user(x) for x in st.get("users", []) or []]
-        return st
-    st["users"] = [_public_user(u)]
-    pid = _driver_profile_id(u, st)
-    # v9.0.0 (В5, В20): раньше «все профили», пустой или удалённый идентификатор у водителя означали «видеть всё».
-    # Теперь без своей карточки водитель не получает ничего чужого; администратор увидит это в таблице
-    # пользователей («Пользователи и доступ») и назначит карточку
-    st["profiles"] = [p for p in st.get("profiles", []) or [] if pid and p.get("id") == pid]
-    st["savedDocuments"] = [d for d in st.get("savedDocuments", []) or [] if pid and d.get("profileId") == pid]
-    st["fines"] = [f for f in st.get("fines", []) or [] if pid and f.get("profileId") == pid]
+def _public_state(st: dict) -> dict:
+    """База для окна: пароли пользователей в браузер не отдаются (только признак «задан»)."""
+    st["users"] = [_public_user(x) for x in st.get("users", []) or []]
+    if _REMOVED_NOTICE:
+        st["removedNotice"] = dict(_REMOVED_NOTICE)
     return st
 
 
 @app.get("/api/state")
 def get_state(request: Request):
-    return _strip_state_for(request.state.user, load_valid_state())
+    return _public_state(load_valid_state())
 
 
 @app.post("/api/state")
@@ -889,12 +897,12 @@ def save_state(request: Request, payload: dict = Body(...)):
         if existing.get("adminSetupCompleted"):
             payload["adminSetupCompleted"] = True
         if payload.get("adminSetupCompleted"):
-            # v9.0.0: последнего администратора нельзя отключить, понизить или удалить — иначе войти
+            # v9.0.0: последнего администратора нельзя отключить или удалить — иначе войти
             # в управление будет некому, а создание администратора закрыто
             admins = [x for x in payload.get("users") or []
                       if isinstance(x, dict) and x.get("role") == "admin" and x.get("active") is not False and x.get("password")]
             if not admins:
-                raise HTTPException(status_code=400, detail="Нельзя отключить, понизить или удалить последнего администратора — база не перезаписана")
+                raise HTTPException(status_code=400, detail="Нельзя отключить или удалить последнего администратора — база не перезаписана")
         payload["_rev"] = _next_rev(cur_rev)
         save_valid_state(payload)
     me = getattr(request.state, "user", {}) or {}
@@ -945,10 +953,6 @@ def setup_admin(request: Request, payload: dict = Body(...)):
                 "role": "admin",
                 "fullName": full_name,
                 "shortName": full_name,
-                "assignedProfileId": "ALL",
-                "canEditSettings": True,
-                "canEditFuel": True,
-                "canExportXls": True,
                 "active": True,
             }
             users.insert(0, admin_user)
@@ -1032,17 +1036,6 @@ def auth_me(request: Request):
     return {"status": "ok", "user": _public_user(u), "mustChangePassword": bool((sec.get("weak") or {}).get(u.get("id"))),
             "hasRecoveryCode": bool((sec.get("recovery") or {}).get(u.get("id"))), "mailReady": _smtp_ready()}
 
-
-def _doc_allowed(request: Request, stored_name: str) -> bool:
-    """Водитель видит только документы своего профиля."""
-    u = getattr(request.state, "user", None)
-    if _is_admin(u):
-        return True
-    st = load_valid_state()
-    pid = _driver_profile_id(u, st)
-    if not pid:
-        return False   # v9.0.0 (В5, В20): без своей карточки — никаких документов
-    return any(d.get("storedName") == stored_name and d.get("profileId") == pid for d in st.get("savedDocuments", []) or [])
 
 
 
@@ -1916,7 +1909,6 @@ DOC_KIND_RULES = [
     ("car", "СТС", [r"свидетельств\w*\s+о\s+регистрации\s+(?:тс|транспортн)", r"\bстс\b", r"\bsts\b"]),
     ("car", "Техосмотр (диагностическая карта)", [r"диагностическ\w*\s+карт", r"техосмотр", r"технического\s+осмотра", r"\btehosmotr\b", r"\bdiagnostic"]),
     ("car", "Ремонт и обслуживание", [r"заказ[\s-]*наряд", r"\bремонт", r"техническ\w*\s+обслуживан", r"сервисн\w*\s+книжк", r"замена\s+масла", r"\bremont\b"]),
-    ("car", "Штрафы", [r"постановлени\w*\s+(?:по\s+делу|об\s+административн)", r"\bштраф", r"\bshtraf"]),
     ("car", "Договоры на автомобиль", [r"договор\w*\s+(?:аренды|купли)[\s\w-]{0,30}(?:транспорт|автомоб|\bтс\b)", r"акт\w*\s+при[её]ма[\s-]+передачи\s+(?:транспорт|автомоб)"]),
     ("driver", "Водительское удостоверение", [r"водительск\w*\s+удостоверен", r"\bв/?у\b", r"\bправа\b", r"\bвод\.?\s*удост", r"\bprava\b", r"\bvu\b", r"voditel\w*\s*udost"]),
     ("driver", "Медицинские документы", [r"медицинск\w*\s+(?:заключен|справк|осмотр|освидетельств)", r"медсправк", r"медосмотр", r"003[\s-]*в/?у", r"\bmed(?:spravka)?\b"]),
@@ -2175,10 +2167,6 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
         except Exception:
             pass
 
-    # v8.2.0: постановления и выписки штрафов — раздел «Документы автомобиля / Штрафы» + разобранные штрафы
-    fines = parse_fines_text(text) if re.search(r"постановлен|штраф|уин|коап|12\.\d", both) else []
-    fines = [f for f in fines if f.get("uin") or (f.get("amount") and f.get("article"))]
-
     wb_strong = hits(WAYBILL_STRONG, both)
     wb_weak = hits(WAYBILL_WEAK, both)
     rc_words = hits(RECEIPTS_WORDS, both)
@@ -2187,9 +2175,6 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
     if wb_strong:
         category = "waybills"
         reasons.append("форма путевого листа (ОКУД 0345001)")
-    elif fines:
-        category, kind = "car", "Штрафы"
-        reasons.append(f"найдено штрафов: {len(fines)}")
     elif receipts and (len(receipts) >= 2 or rc_words):
         category = "receipts"
         reasons.append(f"найдено чеков АЗС: {len(receipts)}")
@@ -2227,11 +2212,6 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
         profile_id, how, scores = doc_match_profile(name_text, profiles)
         if profile_id:
             how = "по заголовку файла"
-    if fines:
-        _fines_with_profiles(fines, profiles)
-        owners = {pid for f in fines for pid in f.get("carProfileIds") or []}
-        if len(owners) == 1:
-            profile_id, how = next(iter(owners)), "госномер/СТС в постановлении"
     named = {k: v for k, v in receipt_profiles.items() if k}
     if len(named) >= 2:
         profile_id, how = "", "чеки нескольких водителей"
@@ -2301,7 +2281,6 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
         "receiptsCount": len(receipts),
         "receiptProfiles": receipt_profiles,
         "receipts": receipts if category == "receipts" else [],
-        "fines": fines,
         "textChars": len(text.strip()),
     }
 
@@ -2368,23 +2347,22 @@ def documents_upload(payload: dict = Body(...)):
         "date": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "sha1": hashlib.sha1(raw).hexdigest(),
     }
-    receipts, fines = [], []
+    receipts = []
     if payload.get("category") in DOC_CATEGORY_LABELS and not auto:
         cat = payload.get("category")
         meta.update({"category": cat, "categoryLabel": DOC_CATEGORY_LABELS[cat], "kind": str(payload.get("kind") or "")[:80],
                      "year": 0, "month": 0, "validUntil": str(payload.get("validUntil") or "")[:10], "needsReview": False,
                      "confidence": "high", "reasons": [str(payload.get("reason") or "загружен в карточку водителя")[:120]]})
-        return {"status": "ok", "document": meta, "receipts": [], "fines": []}
+        return {"status": "ok", "document": meta, "receipts": []}
     if auto:
         cls = classify_document(filename, raw, str(payload.get("extractedText") or ""), None,
                                 profile_id, int(payload.get("fallbackYear") or 0), int(payload.get("fallbackMonth") or 0))
         receipts = cls.pop("receipts", [])
-        fines = cls.pop("fines", [])
         meta.update(cls)
         meta["type"] = {"receipts": "receipt", "waybills": "waybill"}.get(cls["category"], "document")
     else:
         meta.update(_doc_meta_from_type(doc_type, period_key))
-    return {"status": "ok", "document": meta, "receipts": receipts, "fines": fines}
+    return {"status": "ok", "document": meta, "receipts": receipts}
 
 
 @app.post("/api/documents/reclassify")
@@ -2399,9 +2377,8 @@ def documents_reclassify(payload: dict = Body(...)):
     cls = classify_document(str(payload.get("fileName") or safe), raw, str(payload.get("extractedText") or ""), None,
                             str(payload.get("fallbackProfileId") or ""), int(payload.get("fallbackYear") or 0), int(payload.get("fallbackMonth") or 0))
     receipts = cls.pop("receipts", [])
-    fines = cls.pop("fines", [])
     cls["sha1"] = hashlib.sha1(raw).hexdigest()
-    return {"status": "ok", "classification": cls, "receipts": receipts, "fines": fines}
+    return {"status": "ok", "classification": cls, "receipts": receipts}
 
 
 @app.post("/api/documents/zip")
@@ -2443,8 +2420,6 @@ def documents_zip(payload: dict = Body(...)):
 def documents_text(stored_name: str, request: Request):
     """Текст документа для предпросмотра (Word, таблицы, текстовые файлы)."""
     safe = os.path.basename(stored_name)
-    if not _doc_allowed(request, safe):
-        raise HTTPException(status_code=403, detail="Нет доступа к этому документу")
     path = os.path.join(DOCS_DIR, safe)
     if not safe or not os.path.isfile(path):
         raise HTTPException(status_code=404, detail="Файл не найден")
@@ -2456,7 +2431,7 @@ def documents_text(stored_name: str, request: Request):
 @app.get("/api/documents/download/{stored_name}")
 def documents_download(stored_name: str, request: Request, inline: int = 0, name: str = ""):
     safe = os.path.basename(stored_name)
-    if not safe or not _doc_allowed(request, safe):
+    if not safe:
         raise HTTPException(status_code=403, detail="Нет доступа к этому документу")
     path = os.path.join(DOCS_DIR, safe)
     if not os.path.isfile(path):
@@ -2491,134 +2466,7 @@ def documents_delete(payload: dict = Body(...)):
 
 
 # =====================================================================================
-# v8.2.0 — ШТРАФЫ: разбор постановлений и текста проверки (ГИБДД, Госуслуги, банк)
-# Автоматической бесплатной проверки по госномеру/СТС нет (сайт ГИБДД — с капчей, официального API нет),
-# поэтому штрафы приходят из документов (PDF/фото постановления) и из текста страницы проверки,
-# который пользователь копирует сам. Разбор — здесь, привязка к машине/водителю — в программе.
-# =====================================================================================
-_PLATE_LETTERS = "АВЕКМНОРСТУХABEKMHOPCTYX"
-_PLATE_RE = re.compile(r"(?<![0-9A-Za-zА-Яа-я])([" + _PLATE_LETTERS + r"])\s?(\d{3})\s?([" + _PLATE_LETTERS + r"]{2})\s?(\d{2,3})(?![0-9])", re.I)
-_UIN_RE = re.compile(r"(?<!\d)(\d(?:[\s ]?\d){19}(?:(?:[\s ]?\d){5})?)(?!\d)")
-_DATE_RE = r"(0?[1-9]|[12]\d|3[01])[./](0?[1-9]|1[0-2])[./](20[2-3]\d)"
-
-
-def _fine_date(m):
-    return f"{int(m.group(3)):04d}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
-
-
-def _money(s):
-    s = re.sub(r"[\s ]", "", s or "").replace(",", ".")
-    try:
-        return round(float(s), 2)
-    except ValueError:
-        return None
-
-
-def parse_fines_text(text: str) -> list:
-    t = (text or "").replace("\r", "")
-    if not t.strip():
-        return []
-    # УИН — 20 или 25 цифр (у ГИБДД начинается с 188…); номера длиннее/короче пропускаем
-    uins = []
-    for m in _UIN_RE.finditer(t):
-        d = re.sub(r"\D", "", m.group(1))
-        if len(d) in (20, 25) and d not in [u for u, _, _ in uins]:
-            ctx = t[max(0, m.start() - 60):m.start()].lower()
-            if d.startswith("188") or "уин" in ctx or "постановлен" in ctx or "идентификатор" in ctx:
-                uins.append((d, m.start(), m.end()))
-    blocks = []
-    if uins:
-        for i, (u, a, b) in enumerate(uins):
-            prev_end = uins[i - 1][2] if i else 0
-            end = uins[i + 1][1] if i + 1 < len(uins) else min(len(t), b + 1500)
-            # данные штрафа — сначала ПОСЛЕ его УИН (до следующего), иначе в коротком куске ПЕРЕД ним
-            blocks.append((u, t[b:end], t[max(prev_end, a - 350):a]))
-    elif re.search(r"постановлен|штраф", t, re.I) and re.search(r"12\.\d", t):
-        blocks.append(("", t, ""))
-    out = []
-    for uin, after, before in blocks:
-        f = {"uin": uin}
-        # запись вида «номер → данные» (ГИБДД, постановление): кусок перед номером — чужой штраф
-        if re.search(r"\d\s*(?:руб|₽)", after, re.I):
-            before = ""
-
-        def find(pattern, flags=re.I):
-            return re.search(pattern, after, flags) or (re.search(pattern, before, flags) if before else None)
-
-        m = find(r"(?:дат[аы]\s+(?:и\s+время\s+)?(?:совершения\s+)?(?:правонарушения|нарушения)|нарушени[ея]\s+от|время\s+нарушения)\D{0,25}" + _DATE_RE + r"(?:\D{0,12}?([01]?\d|2[0-3])[:.]([0-5]\d))?")
-        if not m:
-            m = find(_DATE_RE + r"\s*(?:г\.?)?\s*(?:в\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)", 0)
-        if m:
-            f["date"] = _fine_date(m)
-            if m.lastindex and m.lastindex >= 5 and m.group(4):
-                f["time"] = f"{int(m.group(4)):02d}:{m.group(5)}"
-        m = re.search(r"^\D{0,6}от\s+" + _DATE_RE, after, re.I) or find(r"(?:постановлени[ея][^\n]{0,40}?от|дата\s+постановления|вынесено)\D{0,15}" + _DATE_RE)
-        if m:
-            f["decisionDate"] = _fine_date(m)
-        m = find(r"(?:сумма\s+(?:штрафа|к\s+оплате|начисления)?|размер\s+штрафа|штраф\w*\s+в\s+размере|к\s+оплате|начислено)\D{0,20}?(\d[\d\s ]{0,9}(?:[.,]\d{1,2})?)\s*(?:руб|₽|р\.)")
-        if not m:
-            m = find(r"(\d[\d\s ]{1,9}(?:[.,]\d{2})?)\s*(?:руб|₽)")
-        if m:
-            f["amount"] = _money(m.group(1))
-        m = find(r"(?:скидк\w*|со\s+скидкой|льготн\w*)[^\n]{0,80}?до\s+" + _DATE_RE)
-        if m:
-            f["discountUntil"] = _fine_date(m)
-        m = find(r"(?:со\s+скидкой|с\s+учетом\s+скидки|сумма\s+со\s+скидкой)\D{0,20}(\d[\d\s ]{0,9}(?:[.,]\d{1,2})?)\s*(?:руб|₽)")
-        if not m:
-            m = find(r"скидк[^\n]{0,80}?до\s+" + _DATE_RE + r"\D{0,12}?(\d[\d\s ]{0,9}(?:[.,]\d{1,2})?)\s*(?:руб|₽)")
-            if m:
-                f["discountAmount"] = _money(m.group(4))
-                m = None
-        if m:
-            f["discountAmount"] = _money(m.group(1))
-        src = after if re.search(r"12\.\d", after) else before
-        m = re.search(r"(?:ст(?:атья|\.)?\s*)?(12\.\d{1,2}(?:\.\d)?)\s*(?:,?\s*ч(?:асть|\.)?\s*(\d+(?:\.\d)?))?(?:\s*коап(?:\s*рф)?)?", src, re.I)
-        if m:
-            f["article"] = m.group(1) + (f" ч.{m.group(2)}" if m.group(2) else "")
-            tail = src[m.end():m.end() + 200].split("\n")[0].strip(" -–—:.,")
-            if len(tail) >= 6 and not re.match(r"^\d", tail):
-                f["description"] = tail[:160]
-        m = find(r"место\s+(?:совершения\s+)?(?:правонарушения|нарушения)\s*[:\-]?\s*([^\n]{6,200})")
-        if m:
-            f["place"] = m.group(1).strip()[:200]
-        m = _PLATE_RE.search(after) or (_PLATE_RE.search(before) if before else None)
-        if m:
-            f["plate"] = (m.group(1) + m.group(2) + m.group(3) + m.group(4)).upper()
-        m = find(r"(?:стс|свидетельств\w*\s+о\s+регистрации(?:\s+тс)?)\D{0,20}(\d{2}\s?[0-9А-ЯA-Z]{2}\s?\d{6})")
-        if m:
-            f["sts"] = re.sub(r"\s", "", m.group(1)).upper()
-        m = re.search(r"(ЦАФАП[^\n]{0,120}|ОБ\s+ДПС[^\n]{0,120}|ГИБДД[^\n]{0,80})", after) or (re.search(r"(ЦАФАП[^\n]{0,120}|ГИБДД[^\n]{0,80})", before) if before else None)
-        if m:
-            f["issuer"] = m.group(1).strip()[:160]
-        near = after[:700].lower()
-        f["status"] = "paid" if re.search(r"(?<!не\s)оплачен|погашен|исполнен", near) and not re.search(r"не\s+оплачен|к\s+оплате", near) else "unpaid"
-        if f.get("amount") or f.get("uin"):
-            out.append(f)
-    return out
-
-
-def _fines_with_profiles(fines: list, profiles: list) -> list:
-    """Подсказка, чья машина: по госномеру или СТС из постановления."""
-    for f in fines:
-        pids = []
-        for p in profiles or []:
-            plate = _plate_norm(p.get("carPlate"))
-            sts = re.sub(r"\s", "", str(p.get("carSts") or "")).upper()
-            if (f.get("plate") and plate and _plate_norm(f["plate"]) == plate) or (f.get("sts") and sts and f["sts"] == sts):
-                pids.append(p.get("id"))
-        f["carProfileIds"] = pids
-    return fines
-
-
-@app.post("/api/fines/parse")
-def fines_parse(payload: dict = Body(...)):
-    text = str(payload.get("text") or "")[:300000]
-    st = load_valid_state()
-    return {"status": "ok", "fines": _fines_with_profiles(parse_fines_text(text), st.get("profiles", []))}
-
-
-# =====================================================================================
-# v8.2.0 — СРОКИ И НАПОМИНАНИЯ: ОСАГО, ВУ, техосмотр, медсправка, документы со сроком, штрафы
+# v8.2.0 — СРОКИ И НАПОМИНАНИЯ: ОСАГО, ВУ, техосмотр, медсправка, документы со сроком
 # В программе — список «Сроки» (/api/deadlines). По желанию — сообщения в Telegram через бота
 # владельца: токен хранится только на сервере (data/notify.json), в окно не отдаётся.
 # В сообщения идут только ФИО кратко, госномер, вид документа и дата — без СНИЛС/номеров ВУ.
@@ -2665,7 +2513,7 @@ def _iso_date(s):
         return None
 
 
-def collect_deadlines(st: dict, today=None, profile_filter: str = "") -> list:
+def collect_deadlines(st: dict, today=None) -> list:
     today = today or datetime.date.today()
     items = []
     profiles = st.get("profiles") or []
@@ -2682,8 +2530,6 @@ def collect_deadlines(st: dict, today=None, profile_filter: str = "") -> list:
         items.append(it)
 
     for p in profiles:
-        if profile_filter and p.get("id") != profile_filter:
-            continue
         for field, label, _ in PROFILE_DEADLINE_FIELDS:
             d = _iso_date(p.get(field))
             if d:
@@ -2693,41 +2539,19 @@ def collect_deadlines(st: dict, today=None, profile_filter: str = "") -> list:
         if not d:
             continue
         p = byid.get(doc.get("profileId"))
-        if profile_filter and doc.get("profileId") != profile_filter:
-            continue
         # срок из карточки главнее: документ того же вида не дублируем
         if p and any(kind == doc.get("kind") and _iso_date(p.get(field)) for field, _, kind in PROFILE_DEADLINE_FIELDS):
             continue
         add(f"doc:{doc.get('id')}:{d}", doc.get("kind") or doc.get("fileName") or "Документ", p, d, "документ",
             {"docId": doc.get("id")})
-    for f in st.get("fines") or []:
-        if f.get("status") in ("paid", "cancelled"):
-            continue
-        p = byid.get(f.get("profileId"))
-        if profile_filter and f.get("profileId") != profile_filter:
-            continue
-        amount = f.get("amount")
-        what = f"штраф {('%g' % amount) if amount else ''} ₽".replace("  ", " ") + (f", ст. {f['article']}" if f.get("article") else "")
-        d = _iso_date(f.get("discountUntil"))
-        if d and d >= today:
-            add(f"fine:{f.get('id')}:disc:{d}", f"Скидка на {what}", p, d, "штраф", {"fineId": f.get("id"), "car": f.get("plate") or (p or {}).get("carPlate", "")})
-        dd = _iso_date(f.get("payUntil"))
-        if not dd:
-            dec = _iso_date(f.get("decisionDate"))
-            dd = dec + datetime.timedelta(days=70) if dec else None  # ≈ 10 дней на вступление в силу + 60 на оплату
-        if dd:
-            add(f"fine:{f.get('id')}:pay:{dd}", f"Оплатить {what}", p, dd, "штраф", {"fineId": f.get("id"), "car": f.get("plate") or (p or {}).get("carPlate", "")})
     items.sort(key=lambda x: x["daysLeft"])
     return items
 
 
 @app.get("/api/deadlines")
 def api_deadlines(request: Request):
-    u = request.state.user
     st = load_valid_state()
-    pid = "" if _is_admin(u) else _driver_profile_id(u, st)
-    # v9.0.0 (В5, В20): водитель без карточки раньше получал сроки всех водителей организации
-    items = collect_deadlines(st) if _is_admin(u) else (collect_deadlines(st, profile_filter=pid) if pid else [])
+    items = collect_deadlines(st)
     return {"status": "ok", "today": datetime.date.today().isoformat(), "items": items}
 
 
@@ -2786,27 +2610,10 @@ def _notify_check() -> dict:
                     continue
                 mark = str(min(ths))
             items.append(("deadline", it["key"] + "|" + mark, _deadline_line(it)))
-        byid = {p.get("id"): p for p in st.get("profiles") or []}
-        for f in st.get("fines") or []:
-            if f.get("status") in ("paid", "cancelled") or not f.get("id"):
-                continue
-            p = byid.get(f.get("profileId"))
-            parts = [f.get("plate") or (p or {}).get("carPlate", ""), f"{('%g' % f['amount']) if f.get('amount') else '?'} ₽",
-                     " ".join(x for x in (_fmt_ru(f.get("date")) if f.get("date") else "", f.get("time", "")) if x),
-                     f"ст. {f['article']}" if f.get("article") else "",
-                     f"водитель: {(p or {}).get('driverShort') or (p or {}).get('driverFull')}" if p else "водитель не определён",
-                     f"скидка до {_fmt_ru(f['discountUntil'])}" if f.get("discountUntil") else ""]
-            items.append(("fine", f"fine-new:{f.get('id')}", "• " + "; ".join(x for x in parts if x)))
 
         def build(sel):
-            fines = [x[2] for x in sel if x[0] == "fine"]
             dls = [x[2] for x in sel if x[0] == "deadline"]
-            text = ""
-            if fines:
-                text += "🚨 Новые штрафы (ПУТЁВКА):\n" + "\n".join(fines) + "\n\n"
-            if dls:
-                text += "⏰ Сроки документов (ПУТЁВКА):\n" + "\n".join(dls)
-            return text.strip()
+            return "⏰ Сроки документов (ПУТЁВКА):\n" + "\n".join(dls) if dls else ""
 
         total, errs = 0, []
         now_ts = time.time()
@@ -2841,7 +2648,7 @@ def _notify_check() -> dict:
         if mail_on:
             pend = [x for x in items if "mail:" + x[1] not in sent]
             if pend:
-                ok, err = _mail_send(mc.get("notifyTo") or [], "ПУТЁВКА: сроки документов и штрафы", build(pend), mc)
+                ok, err = _mail_send(mc.get("notifyTo") or [], "ПУТЁВКА: сроки документов", build(pend), mc)
                 if ok:
                     for x in pend:
                         sent["mail:" + x[1]] = today.isoformat()
@@ -2917,7 +2724,7 @@ def notify_test():
     if not tg.get("token") or not tg.get("chats"):
         return {"status": "error", "message": "Сначала укажите токен бота и хотя бы один чат"}
     res = [{"chat": c, "ok": ok, "error": err} for c in tg["chats"]
-           for ok, err in [_tg_send(tg["token"], str(c), "✅ ПУТЁВКА: проверка уведомлений. Сюда будут приходить напоминания о сроках ОСАГО, ВУ, документов и о новых штрафах.")]]
+           for ok, err in [_tg_send(tg["token"], str(c), "✅ ПУТЁВКА: проверка уведомлений. Сюда будут приходить напоминания о сроках ОСАГО, ВУ и документов.")]]
     return {"status": "ok" if all(r["ok"] for r in res) else "error", "results": res}
 
 
@@ -2933,7 +2740,7 @@ def notify_run():
 #  • сеанс закрывается после 24 ч бездействия (и через 7 дней в любом случае);
 #  • код восстановления администратора (выдаётся при первичной настройке, меняется в «Настройках»);
 #  • сброс пароля кодом из письма — почта своего ящика (SMTP: Яндекс, Mail.ru, Gmail и др.);
-#  • та же почта — для напоминаний о сроках и штрафах (вместе с Telegram или вместо него);
+#  • та же почта — для напоминаний о сроках (вместе с Telegram или вместо него);
 #  • выгрузка всей базы одним файлом, загрузка на другом компьютере, чистая база; ежедневная копия.
 # Секреты (хэши кодов, пароль почты) — в отдельных файлах data/, браузер их не получает.
 # =====================================================================================
@@ -3239,7 +3046,7 @@ def mail_test(request: Request, payload: dict = Body(default={})):
         to = (c.get("notifyTo") or [""])[0] or c.get("fromAddr") or c.get("user") or ""
     ok, err = _mail_send(to, "ПУТЁВКА: проверка почты",
                          "Это проверочное письмо программы «Путёвка».\n\nСюда будут приходить коды для сброса пароля и, если "
-                         "включено, напоминания о сроках документов и о новых штрафах.\n")
+                         "включено, напоминания о сроках документов.\n")
     with _SEC_LOCK:
         c = _smtp_load()
         c["lastError"] = err
@@ -3529,7 +3336,7 @@ async def backup_import(request: Request):
 
 @app.post("/api/backup/reset")
 def backup_reset(request: Request, payload: dict = Body(...)):
-    global _CORRUPT_REPLACED, _DB_CORRUPT
+    global _CORRUPT_REPLACED, _DB_CORRUPT, _REMOVED_NOTICE
     _confirm_admin_password(request, str(payload.get("password") or ""))
     if str(payload.get("confirm") or "").strip().upper() not in ("ОЧИСТИТЬ", "ОЧИСТИТЬ БАЗУ"):
         raise HTTPException(status_code=400, detail="Для подтверждения введите слово ОЧИСТИТЬ")
@@ -3543,7 +3350,7 @@ def backup_reset(request: Request, payload: dict = Body(...)):
         st["profiles"] = []
         st["savedDocuments"] = []
         st["savedFolders"] = []
-        st["fines"] = []
+        _REMOVED_NOTICE = {}
         st["adminSetupCompleted"] = False
         st["_rev"] = _next_rev(cur_rev)   # v9.0.0: окна со старой базой не перезапишут очищенную
         with open(DB_FILE + ".reset", "w", encoding="utf-8") as f:

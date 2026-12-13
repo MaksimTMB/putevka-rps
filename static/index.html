@@ -18,8 +18,6 @@
     .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
 
     /* v8: стили сайдбара — в блоке «ФИРМЕННЫЙ СТИЛЬ» ниже */
-    body.driver-mode #appSidebar { display: none !important; }
-    body.driver-mode { padding-left: 0 !important; }
     @media print { body { padding-left: 0 !important; } #appSidebar { display: none !important; } }
 
     /* ===== v8.0.0 (Шаг 1): Настройки приложения — выбор темы ===== */
@@ -286,7 +284,6 @@
     .tb-icon-btn:hover { color: var(--pv-danger); border-color: var(--pv-danger-line); background: var(--pv-danger-soft); }
     .tb-icon-btn svg, .tb-burger svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .tb-burger { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--pv-line); background: var(--pv-surface); color: var(--pv-ink); }
-    body.driver-mode .tb-context { display: none !important; }
     @media (max-width: 640px) {
       .tb-context { width: 100%; order: 3; }
       .tb-field { flex: 1 1 100%; }
@@ -324,7 +321,7 @@
     .btn .ico, .btn svg { width: 15px; height: 15px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
     /* ---------- Карточки и заголовки разделов ---------- */
-    #adminInterface .bg-white.rounded-2xl, #driverInterface .bg-white.rounded-2xl, .pv-card {
+    #adminInterface .bg-white.rounded-2xl, .pv-card {
       border-radius: var(--pv-radius) !important; border-color: var(--pv-line) !important; box-shadow: var(--pv-shadow) !important;
     }
     .pv-card { background: var(--pv-surface); border: 1px solid var(--pv-line); }
@@ -352,7 +349,7 @@
     .ov-hero { position: relative; overflow: hidden; border-radius: var(--pv-radius); background: var(--pv-side-bg); color: #fff; padding: 1.5rem; }
     .ov-hero::after { content: ''; position: absolute; right: -80px; top: -120px; width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 163, 191, .35), transparent); pointer-events: none; }
     .ov-hero .ov-car { font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
-    /* v8.2.0: водительское удостоверение, номерной знак, сроки, штрафы */
+    /* v8.2.0: водительское удостоверение, номерной знак, сроки */
     /* v8.4.0: карточка ВУ во всю ширину, переворот; окна выравнивания и сверки */
     .vu-panel { border: 1px solid var(--pv-line, #e2e8f0); border-radius: 18px; padding: 18px; background: var(--pv-surface, #fff); }
     .vu-wrap { display: block; }
@@ -431,8 +428,6 @@
     .dl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: 12px; border: 1px solid var(--pv-line, #e2e8f0); }
     .dl-row + .dl-row { margin-top: 7px; }
     .sb-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #e11d48; color: #fff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
-    .fines-table td, .fines-table th { padding: 9px 10px; vertical-align: top; border-bottom: 1px solid var(--pv-line, #e2e8f0); text-align: left; }
-    .fines-table th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: #64748b; font-weight: 800; }
     .ov-plate { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem; border-radius: 7px; background: #fff; color: #0F172A; font-weight: 800; font-size: 13px; letter-spacing: .04em; border: 2px solid #0F172A; box-shadow: 0 0 0 1px rgba(255,255,255,.4); }
     .ov-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 999px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); font-size: 12px; font-weight: 600; color: #DCE4F0; }
     .ov-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem 1.5rem; margin-top: 1.25rem; padding-top: 1.1rem; border-top: 1px solid rgba(255, 255, 255, .1); position: relative; z-index: 1; }
@@ -607,7 +602,7 @@
     /* ---------- Таблицы и поля: спокойнее и ровнее ---------- */
     #adminInterface input[type="text"], #adminInterface input[type="password"], #adminInterface select, #adminInterface textarea { transition: border-color .15s, box-shadow .15s; }
     #adminInterface input:focus, #adminInterface select:focus, #adminInterface textarea:focus { border-color: var(--pv-brand) !important; }
-    #adminInterface thead.bg-slate-100, #driverInterface thead.bg-slate-100 { background: var(--pv-surface-2) !important; }
+    #adminInterface thead.bg-slate-100 { background: var(--pv-surface-2) !important; }
 
     /* ---------- Тёмная тема: поверхности старых блоков ---------- */
     html.dark .topbar { background: color-mix(in srgb, var(--pv-surface) 88%, transparent); }
@@ -629,7 +624,7 @@
     html.dark .border-emerald-200, html.dark .border-emerald-300, html.dark .border-amber-200 { border-color: rgba(148, 163, 184, .25) !important; }
     html.dark input, html.dark select, html.dark textarea { color-scheme: dark; }
     html.dark #adminInterface input:not([type=checkbox]):not([type=radio]), html.dark #adminInterface select, html.dark #adminInterface textarea,
-    html.dark #driverInterface select, html.dark .fixed input, html.dark .fixed select { background-color: #0F1828 !important; color: #E2E8F0 !important; }
+    html.dark .fixed input, html.dark .fixed select { background-color: #0F1828 !important; color: #E2E8F0 !important; }
     html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]), html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--pv-line) !important; }
     html.dark .a4-exact-page, html.dark .a4-exact-page * { color-scheme: light; }
     html.dark .a4-exact-page { background: #fff !important; }
@@ -767,7 +762,7 @@
 
   <!-- ==================== САЙДБАР v8.0.0 ====================
        Постоянное меню слева. На широких экранах (lg+) видно всегда; на узких
-       открывается кнопкой-гамбургером в верхней панели. Водителю скрыт (body.driver-mode).
+       открывается кнопкой-гамбургером в верхней панели.
        План редизайна: wiki/decisions/2026-11-16-v8-redesign-plan.md -->
   <div id="sidebarBackdrop" class="hidden lg:hidden" onclick="toggleSidebar(false)"></div>
   <aside id="appSidebar" class="fixed inset-y-0 left-0 z-40 w-64 flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-200" aria-label="Главное меню">
@@ -781,7 +776,6 @@
       <button type="button" class="sidebar-item" data-sidebar-tab="generator" onclick="switchTab('generator')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg><span>Путевые листы</span></button>
       <button type="button" class="sidebar-item" data-sidebar-tab="fuel" onclick="switchTab('fuel')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 22h12"/><path d="M4 9h10"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg><span>Чеки ГСМ</span></button>
       <button type="button" class="sidebar-item" data-sidebar-tab="documents" onclick="switchTab('documents')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2z"/></svg><span>Документы</span></button>
-      <button type="button" class="sidebar-item" data-sidebar-tab="fines" onclick="switchTab('fines')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.7 3.86a2 2 0 0 0-3.4 0z"/></svg><span>Штрафы</span><span id="sbFinesBadge" class="sb-badge hidden">0</span></button>
       <div class="sb-group">Справочники</div>
       <button type="button" class="sidebar-item" data-sidebar-tab="settings" onclick="switchTab('settings')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg><span>Организация</span></button>
       <button type="button" class="sidebar-item" data-sidebar-tab="profiles" onclick="switchTab('profiles')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg><span>Водители и автомобили</span></button>
@@ -913,8 +907,7 @@
         <div class="xl:col-span-5 space-y-5">
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <div class="flex items-center justify-between mb-3">
-              <div class="pv-h2">Сроки и штрафы</div>
-              <button type="button" onclick="switchTab('fines')" class="btn btn-soft px-3 py-1.5 text-xs">Штрафы →</button>
+              <div class="pv-h2">Сроки</div>
             </div>
             <div id="ovDeadlines" class="max-h-[300px] overflow-y-auto custom-scroll text-xs"><div class="pv-empty">Загрузка…</div></div>
           </div>
@@ -969,7 +962,7 @@
           <h2 class="pv-h2">Напоминания в Telegram</h2>
           <span class="text-xs font-bold text-slate-500" id="ntStatusBadge">выключены</span>
         </div>
-        <p class="text-xs text-slate-600">Программа сама присылает в Telegram напоминания: за 30, 14, 7, 3, 1 день и в день окончания ОСАГО, водительского удостоверения, техосмотра, медсправки и документов со сроком; о новых штрафах и о том, что заканчивается скидка на штраф. В сообщение идут только ФИО кратко, госномер и дата — без СНИЛС и номеров документов. Работает, пока программа запущена.</p>
+        <p class="text-xs text-slate-600">Программа сама присылает в Telegram напоминания: за 30, 14, 7, 3, 1 день и в день окончания ОСАГО, водительского удостоверения, техосмотра, медсправки и документов со сроком. В сообщение идут только ФИО кратко, госномер и дата — без СНИЛС и номеров документов. Работает, пока программа запущена.</p>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div><label class="pv-label">Токен бота (выдаёт @BotFather → /newbot)</label><input type="password" id="ntToken" class="pv-input" autocomplete="off" placeholder="123456789:AA…" /></div>
           <div><label class="pv-label">Кому писать: id чата или @канал (по одному в строке)</label><textarea id="ntChats" rows="2" class="pv-input" placeholder="напишите боту /start, свой id подскажет @userinfobot"></textarea></div>
@@ -1007,7 +1000,7 @@
           <h2 class="pv-h2">Почта для писем</h2>
           <span class="text-xs font-bold text-slate-500" id="mlStatus">не настроена</span>
         </div>
-        <p class="text-xs text-slate-600">Программа отправляет письма через ваш почтовый ящик (бесплатно): коды для сброса пароля и, если включить, напоминания о сроках ОСАГО, ВУ, документов и о новых штрафах. Нужен <b>пароль приложения</b>, а не обычный пароль: Яндекс ID → «Безопасность» → «Пароли приложений»; Mail.ru → «Безопасность» → «Пароли для внешних приложений»; Gmail → «Безопасность» → «Пароли приложений» (нужна двухэтапная проверка).</p>
+        <p class="text-xs text-slate-600">Программа отправляет письма через ваш почтовый ящик (бесплатно): коды для сброса пароля и, если включить, напоминания о сроках ОСАГО, ВУ и документов. Нужен <b>пароль приложения</b>, а не обычный пароль: Яндекс ID → «Безопасность» → «Пароли приложений»; Mail.ru → «Безопасность» → «Пароли для внешних приложений»; Gmail → «Безопасность» → «Пароли приложений» (нужна двухэтапная проверка).</p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
           <div><label class="pv-label">Почта</label><select id="mlPreset" class="pv-input" onchange="mailPreset(this.value)"><option value="">— выберите —</option><option value="yandex">Яндекс</option><option value="mailru">Mail.ru</option><option value="gmail">Gmail</option><option value="other">Другая</option></select></div>
           <div><label class="pv-label">Сервер (SMTP)</label><input type="text" id="mlHost" class="pv-input" placeholder="smtp.yandex.ru" /></div>
@@ -1017,7 +1010,7 @@
           <div><label class="pv-label">Пароль приложения</label><input type="password" id="mlPass" class="pv-input" autocomplete="new-password" /></div>
           <div><label class="pv-label">Адрес отправителя</label><input type="text" id="mlFromAddr" class="pv-input" placeholder="обычно тот же, что логин" /></div>
           <div><label class="pv-label">Имя отправителя</label><input type="text" id="mlFromName" class="pv-input" placeholder="ПУТЁВКА" /></div>
-          <div class="md:col-span-2"><label class="pv-label">Напоминания о сроках и штрафах — на эти адреса (по одному в строке)</label><textarea id="mlNotifyTo" rows="2" class="pv-input" placeholder="boss@yandex.ru"></textarea></div>
+          <div class="md:col-span-2"><label class="pv-label">Напоминания о сроках — на эти адреса (по одному в строке)</label><textarea id="mlNotifyTo" rows="2" class="pv-input" placeholder="boss@yandex.ru"></textarea></div>
           <div class="md:col-span-3"><label class="inline-flex items-center gap-2 font-bold text-slate-700"><input type="checkbox" id="mlNotifyEnabled" class="w-4 h-4" /> Присылать напоминания на почту (вместе с Telegram или вместо него)</label></div>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -1665,46 +1658,6 @@
     <!-- ==================== ДОКУМЕНТЫ (v8.1.0: браузер с автоматической раскладкой) ====================
          Дерево: водитель → раздел → подпапка (год/месяц или вид документа). Раскладку определяет сервер
          по содержимому файла (classify_document); «Требуют проверки» — где программа не уверена. -->
-    <!-- ==================== v8.2.0: ШТРАФЫ ПО МАШИНАМ ==================== -->
-    <section id="view-fines" class="hidden space-y-5">
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div class="kpi"><div class="k">Не оплачено</div><div class="v" id="fnKpiUnpaid">—</div><div class="s" id="fnKpiUnpaidSum">&nbsp;</div></div>
-        <div class="kpi"><div class="k">Скидка истекает ≤ 7 дн.</div><div class="v" id="fnKpiDisc">—</div><div class="s">успеть оплатить дешевле</div></div>
-        <div class="kpi"><div class="k">Без водителя</div><div class="v" id="fnKpiNoDriver">—</div><div class="s">нет путевого листа на дату</div></div>
-        <div class="kpi"><div class="k">Всего в реестре</div><div class="v" id="fnKpiTotal">—</div><div class="s" id="fnKpiPaid">&nbsp;</div></div>
-      </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="pv-h2">Штрафы по машинам</h2>
-            <p class="pv-sub mt-0.5">Штраф привязан к машине (госномер, СТС), а водитель определяется по путевому листу на дату нарушения.</p>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" class="btn btn-primary btn-sm" onclick="openFinesCheck()">Проверить по госномеру и СТС</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="openFinesPaste()">Вставить текст проверки</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('finesUploadInput').click()">Загрузить постановления</button>
-            <button type="button" class="btn btn-soft btn-sm" onclick="openFineEdit(null)">+ Вручную</button>
-          </div>
-        </div>
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-          <select id="fnFilterCar" class="pv-input !w-auto" onchange="renderFines()"></select>
-          <select id="fnFilterStatus" class="pv-input !w-auto" onchange="renderFines()">
-            <option value="unpaid">Неоплаченные</option><option value="all">Все</option><option value="paid">Оплаченные</option><option value="disputed">Обжалуются</option>
-          </select>
-          <span id="fnStatus" class="text-slate-500"></span>
-        </div>
-        <div class="overflow-x-auto"><table class="fines-table w-full text-xs"><thead><tr>
-          <th>Дата и время</th><th>Машина</th><th>Водитель</th><th>Нарушение</th><th>Сумма</th><th>Статус</th><th></th>
-        </tr></thead><tbody id="fnTableBody"></tbody></table></div>
-      </div>
-      <div class="rounded-2xl border border-dashed border-slate-300 p-4 text-xs text-slate-600 space-y-1.5">
-        <div class="font-extrabold text-slate-700">Откуда берутся штрафы</div>
-        <div>• <b>Постановления</b> (PDF, фото, письма с Госуслуг) — «Загрузить постановления» или просто перетащите в «Документы»: программа сама найдёт УИН, дату, сумму, статью, госномер и СТС.</div>
-        <div>• <b>Проверка по госномеру и СТС</b> — откроется официальная проверка (ГИБДД или Госуслуги) с данными машины; скопируйте весь текст результата и нажмите «Вставить текст проверки».</div>
-        <div>• Бесплатной автоматической проверки без участия человека нет: у ГИБДД нет открытого доступа, а на сайте стоит защита от роботов.</div>
-      </div>
-    </section>
-
     <section id="view-documents" class="hidden space-y-5" ondragover="docsDragOver(event)" ondragleave="docsDragLeave(event)" ondrop="docsDrop(event)">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <aside class="lg:col-span-4 xl:col-span-3 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm lg:sticky lg:top-24">
@@ -1729,7 +1682,7 @@
             </div>
             <!-- v8.3.0: вся база одним файлом — на случай поломки и переезда на другой компьютер -->
             <div id="bkPanel" class="hidden mt-4 pt-4 border-t border-slate-200 space-y-3">
-              <div class="text-xs text-slate-600">Вся база программы одним файлом: водители, путевые листы, чеки, штрафы, пользователи и <b>все документы</b>. Пригодится, если компьютер сломается или программа переезжает на другой компьютер: выгрузите файл здесь, на новом месте установите программу и загрузите файл. Программа сама делает копию базы раз в сутки, а также перед каждой загрузкой и очисткой.</div>
+              <div class="text-xs text-slate-600">Вся база программы одним файлом: водители, путевые листы, чеки, пользователи и <b>все документы</b>. Пригодится, если компьютер сломается или программа переезжает на другой компьютер: выгрузите файл здесь, на новом месте установите программу и загрузите файл. Программа сама делает копию базы раз в сутки, а также перед каждой загрузкой и очисткой.</div>
               <div class="flex flex-wrap gap-2">
                 <button type="button" class="btn btn-primary btn-sm" onclick="backupExport()">Выгрузить всю базу</button>
                 <label class="btn btn-secondary btn-sm cursor-pointer">Загрузить базу из файла<input type="file" accept=".zip,application/zip" class="hidden" onchange="backupImportFile(event)" /></label>
@@ -1751,13 +1704,10 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
           <div>
             <h2 class="pv-h2">Учётные записи</h2>
-            <p class="pv-sub mt-0.5">«Администратор» — полные права, «Водитель» — только просмотр и печать своих путевых листов</p>
+            <p class="pv-sub mt-0.5">Каждый пользователь — администратор с полными правами: видит всё и может всё, как главный администратор</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="addNewUserRow('driver')" class="btn btn-soft">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Добавить водителя
-            </button>
-            <button type="button" onclick="addNewUserRow('admin')" class="btn btn-secondary">
+            <button type="button" onclick="addNewUserRow()" class="btn btn-secondary">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Добавить администратора
             </button>
           </div>
@@ -1771,8 +1721,6 @@
                 <th class="py-3 px-2 font-bold">Логин для входа</th>
                 <th class="py-3 px-2 font-bold">Пароль</th>
                 <th class="py-3 px-2 font-bold" title="Для сброса пароля кодом из письма">Почта</th>
-                <th class="py-3 px-2 font-bold">Роль и уровень доступа</th>
-                <th class="py-3 px-2 font-bold">Закрепленный профиль / авто</th>
                 <th class="py-3 px-2 text-center font-bold">Статус</th>
                 <th class="py-3 px-2 text-center w-24 font-bold">Удаление</th>
               </tr>
@@ -1783,7 +1731,7 @@
 
         <!-- КНОПКИ УДАЛИТЬ И СОХРАНИТЬ СТРОГО ВНИЗУ ОКНА ПОЛЬЗОВАТЕЛЕЙ И РОЛЕЙ -->
         <div class="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <span class="text-xs text-slate-500">Водители при входе под своим логином видят только интерфейс чтения и печати путевых листов</span>
+          <span class="text-xs text-slate-500">Роль «водитель» убрана из программы: у каждого пользователя полный доступ, как у главного администратора</span>
           <div class="flex flex-wrap items-center gap-2.5">
             <button type="button" onclick="deleteDisabledUsers()" class="btn btn-danger">
               Удалить отключенных пользователей
@@ -1852,11 +1800,9 @@
             <div class="car-card space-y-3">
               <div class="flex items-center justify-between gap-2">
                 <div class="text-[10.5px] font-extrabold uppercase tracking-[.12em] text-slate-500">Автомобиль</div>
-                <button type="button" class="btn btn-soft btn-xs" onclick="openFinesFor(cardShownId())">Штрафы машины →</button>
               </div>
               <div class="flex flex-wrap items-center gap-3"><span id="carPlateVisual"></span><div><div class="font-extrabold text-sm" id="carModelVisual">—</div><div class="text-[11px] text-slate-500" id="carStsVisual">СТС не указано</div></div></div>
               <div class="flex flex-wrap gap-2" id="carChips"></div>
-              <div class="text-[11px] text-slate-500" id="carFinesLine"></div>
             </div>
           </div>
 
@@ -2013,7 +1959,7 @@
               </div>
             </div>
             <div class="space-y-3 pt-1">
-              <div class="pv-eyebrow">Сроки документов, СТС и ОСАГО — для напоминаний и проверки штрафов</div>
+              <div class="pv-eyebrow">Сроки документов, СТС и ОСАГО — для напоминаний</div>
               <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                 <div class="pv9-field">
                   <label class="pv-label" for="inspMedUntil">Медсправка до</label>
@@ -2049,162 +1995,6 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Сохранить
             </button>
           </div>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- ========================================================================================= -->
-  <!-- ИНТЕРФЕЙС 2: ИНТЕРФЕЙС ВОДИТЕЛЯ (ТОЛЬКО ЧТЕНИЕ И ПЕЧАТЬ ПУТЕВЫХ ЛИСТОВ)                   -->
-  <!-- ========================================================================================= -->
-  <main id="driverInterface" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
-    <section id="drvAlerts" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2 text-xs"></section>
-    
-    <!-- Карточка водителя и автомобиля (Только чтение) -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div>
-          <div class="flex items-center gap-2">
-            <h2 class="pv-h2" id="drvHeaderTitle">Путевые листы водителя (Чтение и печать)</h2>
-          </div>
-          <p class="text-xs text-slate-500 mt-0.5">Режим просмотра и печати готовых путевых листов (Форма № 3 • ОКУД 0345001)</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="printWholeMonthA4()" class="btn btn-secondary">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14" rx="1"/></svg> Печать месяца
-          </button>
-          <button type="button" onclick="exportWholeMonthDocx()" class="btn btn-secondary">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m8 13 1.2 5 1.8-4 1.8 4 1.2-5"/></svg> Word
-          </button>
-          <button type="button" onclick="exportWholeMonthXlsx()" class="btn btn-secondary">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 12 6 6M15 12l-6 6"/></svg> Excel
-          </button>
-        </div>
-      </div>
-
-      <!-- Основные данные из шапки водителя -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
-          <span class="text-slate-500 block text-[11px]">Автомобиль и госномер:</span>
-          <b class="text-slate-900 text-sm" id="drvCarInfo">—</b>
-          <div class="text-emerald-700 font-bold mt-0.5" id="drvTankInfo">—</div>
-        </div>
-        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
-          <span class="text-slate-500 block text-[11px]">Водитель:</span>
-          <b class="text-slate-900 text-sm" id="drvNameInfo">—</b>
-          <div class="text-slate-600 mt-0.5" id="drvDocsInfo">—</div>
-        </div>
-        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
-          <span class="text-slate-500 block text-[11px]">Организация и база:</span>
-          <b class="text-slate-900 text-xs" id="drvOrgInfo">—</b>
-          <div class="text-slate-600 mt-0.5" id="drvBaseInfo">—</div>
-        </div>
-        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
-          <span class="text-slate-500 block text-[11px]">Выберите расчетный месяц:</span>
-          <select id="drvSelectMonth" onchange="onDriverMonthChange()" class="pv-input mt-1"></select>
-        </div>
-      </div>
-    </section>
-
-    <!-- Список путевых листов и просмотр дня для водителя -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
-        <div class="p-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Даты путевых листов</h3>
-          <span class="text-[11px] text-slate-500">Выберите день</span>
-        </div>
-        <div class="overflow-y-auto max-h-[600px] custom-scroll">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-slate-100 text-slate-600 sticky top-0 border-b border-slate-200">
-              <tr>
-                <th class="py-2.5 px-3 font-bold">Дата ПЛ</th>
-                <th class="py-2.5 px-2 font-bold text-right">Пробег</th>
-                <th class="py-2.5 px-3 font-bold text-right">Вечер</th>
-              </tr>
-            </thead>
-            <tbody id="drvDaysTableBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-          <div>
-            <h3 class="pv-h2" id="drvSelectedDayTitle">Путевой лист</h3>
-            <p class="text-xs text-slate-500 mt-0.5" id="drvSelectedDaySub">Лицевая сторона (Шапка) и Оборотная сторона (Маршруты)</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="openDayPrintPreviewModal('both')" class="btn btn-secondary">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg> Предпросмотр
-            </button>
-            <button type="button" onclick="printSingleDayA4()" class="btn btn-secondary">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14" rx="1"/></svg> Печать
-            </button>
-            <button type="button" onclick="exportSingleDayDocx()" class="btn btn-secondary">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m8 13 1.2 5 1.8-4 1.8 4 1.2-5"/></svg> Word
-            </button>
-            <button type="button" onclick="exportSingleDayXlsx()" class="btn btn-secondary">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 12 6 6M15 12l-6 6"/></svg> Excel
-            </button>
-          </div>
-        </div>
-
-        <!-- Сводка по выбранному дню (только чтение) -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
-          <div>
-            <span class="text-slate-500 block text-[11px]">Остаток при выезде:</span>
-            <b class="text-slate-900 text-sm" id="drvDayStartTank">—</b>
-          </div>
-          <div>
-            <span class="text-slate-500 block text-[11px]">Заправка по чеку:</span>
-            <b class="text-emerald-700 text-sm" id="drvDayRefuel">—</b>
-          </div>
-          <div>
-            <span class="text-slate-500 block text-[11px]">Пробег за смену:</span>
-            <b class="text-slate-900 text-sm" id="drvDayKm">—</b>
-          </div>
-          <div>
-            <span class="text-slate-500 block text-[11px]">Остаток при возврате:</span>
-            <b class="text-blue-700 text-sm" id="drvDayEndTank">—</b>
-          </div>
-        </div>
-
-        <!-- Маршрутный лист дня (только чтение) -->
-        <div class="overflow-x-auto border border-slate-300 rounded-xl">
-          <table class="w-full text-xs border-collapse">
-            <thead class="bg-slate-100 text-slate-700 border-b border-slate-300">
-              <tr>
-                <th class="py-2 px-2 border-r border-slate-300 w-10 text-center font-bold">№</th>
-                <th class="py-2 px-3 border-r border-slate-300 text-left font-bold">Место отправления</th>
-                <th class="py-2 px-3 border-r border-slate-300 text-left font-bold">Место назначения</th>
-                <th class="py-2 px-2 border-r border-slate-300 w-20 text-center font-bold">Выезд</th>
-                <th class="py-2 px-2 border-r border-slate-300 w-20 text-center font-bold">Возврат</th>
-                <th class="py-2 px-2 w-20 text-center font-bold">Пройдено, км</th>
-              </tr>
-            </thead>
-            <tbody id="drvRouteLegsBody" class="divide-y divide-slate-200"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- Встроенный полный предпросмотр А4 для водителя (Шапка + Оборотная сторона) -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-        <div>
-          <h3 class="pv-h2">Путевой лист на бумаге: лицевая и оборотная стороны</h3>
-          <p class="text-xs text-slate-500">Точное соответствие печатной форме № 3 (ОКУД 0345001)</p>
-        </div>
-      </div>
-      <div class="pv-a4-scroll bg-slate-200/80 rounded-xl p-4 overflow-x-auto flex flex-col items-center gap-6 border border-slate-300">
-        <div>
-          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2 text-center">Лист 1 (Лицевая сторона — Шапка ПЛ)</div>
-          <div id="drvInlineFrontA4" class="a4-exact-page"></div>
-        </div>
-        <div>
-          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2 text-center">Лист 2 (Оборотная сторона — Маршруты)</div>
-          <div id="drvInlineBackA4" class="a4-exact-page"></div>
         </div>
       </div>
     </section>
@@ -2352,48 +2142,8 @@
     </div>
   </div>
 
-  <!-- v8.2.0: окна раздела «Штрафы» и фото ВУ -->
+  <!-- v8.2.0: фото ВУ -->
   <input type="file" id="vuPhotoInput" accept="image/*" capture="environment" class="hidden" onchange="onLicensePhotoPicked(event)" />
-  <input type="file" id="finesUploadInput" accept=".pdf,.jpg,.jpeg,.png,.webp,.html,.htm,.txt,.docx" multiple class="hidden" onchange="onFinesFilesPicked(event)" />
-  <div id="finesCheckModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this) this.classList.add('hidden')">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 space-y-3.5 text-xs">
-      <div><div class="pv-eyebrow">Штрафы</div><h3 class="pv-h2">Проверка по госномеру и СТС</h3></div>
-      <div><label class="pv-label">Машина</label><select id="fcCar" class="pv-input" onchange="renderFinesCheckData()"></select></div>
-      <div id="fcData" class="space-y-2"></div>
-      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-slate-600 leading-relaxed">1. Откройте официальную проверку и введите данные (кнопки «копировать» рядом).<br>2. Решите проверку «я не робот» на сайте.<br>3. Выделите весь результат (Ctrl+A), скопируйте (Ctrl+C) и вставьте в программу — «Вставить текст проверки».</div>
-      <div class="flex flex-wrap gap-2 justify-end">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="window.open('https://www.gosuslugi.ru/pay/fines','_blank','noopener')">Госуслуги</button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.open('https://xn--90adear.xn--p1ai/check/fines','_blank','noopener')">Сайт ГИБДД</button>
-        <button type="button" class="btn btn-soft btn-sm" onclick="document.getElementById('finesCheckModal').classList.add('hidden'); openFinesPaste()">Вставить результат →</button>
-      </div>
-    </div>
-  </div>
-  <div id="finesPasteModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this) this.classList.add('hidden')">
-    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-2xl border border-slate-200 space-y-3 text-xs">
-      <div><div class="pv-eyebrow">Штрафы</div><h3 class="pv-h2">Вставить текст проверки или постановления</h3></div>
-      <textarea id="fpText" rows="8" class="pv-input font-mono text-[11px]" placeholder="Вставьте сюда текст со страницы ГИБДД, Госуслуг, банка или из письма…"></textarea>
-      <div class="flex flex-wrap gap-2"><button type="button" class="btn btn-primary btn-sm" onclick="parseFinesPaste()">Разобрать</button><span id="fpStatus" class="text-slate-500 self-center"></span></div>
-      <div id="fpPreview" class="max-h-[260px] overflow-y-auto custom-scroll"></div>
-      <div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('finesPasteModal').classList.add('hidden')">Закрыть</button><button type="button" id="fpAddBtn" class="btn btn-primary btn-sm hidden" onclick="addParsedFines()">Добавить в реестр</button></div>
-    </div>
-  </div>
-  <div id="fineEditModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this) this.classList.add('hidden')">
-    <div class="bg-white rounded-2xl max-w-xl w-full p-5 shadow-2xl border border-slate-200 space-y-3 text-xs">
-      <div><div class="pv-eyebrow">Штраф</div><h3 class="pv-h2" id="feTitle">Новый штраф</h3></div>
-      <div class="grid grid-cols-2 gap-3">
-        <div><label class="pv-label">Машина (профиль)</label><select id="feProfile" class="pv-input"></select></div>
-        <div><label class="pv-label">УИН / № постановления</label><input id="feUin" class="pv-input" /></div>
-        <div><label class="pv-label">Дата нарушения</label><input id="feDate" type="date" class="pv-input" /></div>
-        <div><label class="pv-label">Время</label><input id="feTime" type="time" class="pv-input" /></div>
-        <div><label class="pv-label">Статья КоАП</label><input id="feArticle" class="pv-input" placeholder="12.9 ч.2" /></div>
-        <div><label class="pv-label">Сумма, ₽</label><input id="feAmount" inputmode="decimal" class="pv-input" /></div>
-        <div><label class="pv-label">Скидка до</label><input id="feDiscountUntil" type="date" class="pv-input" /></div>
-        <div><label class="pv-label">Статус</label><select id="feStatus" class="pv-input"><option value="unpaid">Не оплачен</option><option value="paid">Оплачен</option><option value="disputed">Обжалуется</option><option value="cancelled">Отменён</option></select></div>
-        <div class="col-span-2"><label class="pv-label">Описание и место</label><input id="feDesc" class="pv-input" /></div>
-      </div>
-      <div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('fineEditModal').classList.add('hidden')">Отмена</button><button type="button" class="btn btn-primary btn-sm" onclick="saveFineEdit()">Сохранить</button></div>
-    </div>
-  </div>
   <div id="vuPhotoModal" class="fixed inset-0 bg-slate-900/80 z-50 hidden flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
     <div id="vuBigBox" class="vu-big" role="img" aria-label="Водительское удостоверение крупно"></div>
   </div>
@@ -2454,7 +2204,6 @@
       xlsSchema: RAW_INIT.xls_schema,
       customPairKm: RAW_INIT.customPairKm || {},
       savedDocuments: RAW_INIT.savedDocuments || [],
-      fines: [],
       organization: null,   // v9.0.0: реквизиты организации — одни на всех водителей
       _rev: 0,               // v9.0.0: номер версии базы, с которым работает окно
       _dirty: false,         // v9.0.0: в какой-то форме есть несохранённые правки (см. _dirtySet)
@@ -2563,7 +2312,6 @@
       if (Array.isArray(loaded.headerTemplates)) state.headerTemplates = loaded.headerTemplates;
       if (loaded.customPairKm) state.customPairKm = loaded.customPairKm;
       if (Array.isArray(loaded.savedDocuments)) state.savedDocuments = loaded.savedDocuments;
-      state.fines = Array.isArray(loaded.fines) ? loaded.fines : [];
       // v9.0.0: номер версии базы — с ним окно потом сохраняется; не совпал, сервер откажет (409)
       state._rev = (typeof loaded._rev === 'number') ? loaded._rev : 0;
       if (!state.profiles.find(p => p.id === state.activeProfileId)) {
@@ -2587,7 +2335,10 @@
 
       // v9.0.0: организация одна на всех — берём её из базы или собираем из карточек и приводим карточки к ней
       state._orgMigrated = adoptOrganization(loaded.organization);
-      state._usersMigrated = migrateDriverAssignments();
+      // v9.0.0: из базы прежних версий ушли пользователи-водители и штрафы — скажем об этом один раз
+      // и сразу пересохраним базу без них
+      state._removedNotice = loaded.removedNotice || null;
+      state._usersMigrated = !!(loaded.removedNotice && Object.keys(loaded.removedNotice).length);
     }
 
     // =========================================================================
@@ -2675,35 +2426,9 @@
       return true;
     }
 
-    // v9.0.0 (В5/В20): водитель без назначенной карточки в старых базах видел чужие путевые листы.
-    // Если карточка одна — назначаем её молча; если несколько — администратору предложим назначить
-    // вручную (окно «Пользователи» подсветит таких). Ссылку на удалённую карточку не трогаем:
-    // она ничего не открывает, это безопаснее, чем «все карточки».
-    function migrateDriverAssignments() {
-      let changed = false;
-      (state.users || []).forEach(u => {
-        if (!u || u.role !== 'driver') return;
-        const pid = String(u.assignedProfileId || '');
-        if ((!pid || pid === 'ALL') && (state.profiles || []).length === 1) {
-          u.assignedProfileId = state.profiles[0].id;
-          changed = true;
-        }
-      });
-      return changed;
-    }
-
-    // Водителю назначена ровно одна карточка? «Все карточки» — пережиток 8.x, для водителя это ошибка.
-    function driverAssignmentProblem(u) {
-      if (!u || u.role !== 'driver') return '';
-      const pid = String(u.assignedProfileId || '');
-      if (!pid || pid === 'ALL') return 'не назначен водитель (карточка)';
-      if (!(state.profiles || []).some(p => p && p.id === pid)) return 'назначенная карточка удалена';
-      return '';
-    }
-
     // v8.1.3: месяцы, сохранённые старыми версиями, могут начинаться не с остатка прошлого месяца
     function showChainProblemsBannerIfAny() {
-      if (!state.currentUser || state.currentUser.role !== 'admin') return;
+      if (!state.currentUser) return;
       const broken = state.profiles.filter(p => findPeriodIntegrityProblems(p).length);
       const old = document.getElementById('chainFixBanner');
       if (old) old.remove();
@@ -2784,7 +2509,7 @@
       const job = _saveChain.then(run, run).then(ok => {
         // v9.0.0: сохранение не удалось — в памяти осталось то, чего нет на сервере. Скажем об этом
         // и при закрытии окна, а не только одним сообщением, которое можно не заметить.
-        if (ok === false && state.currentUser && state.currentUser.role === 'admin') state._pendingSave = true;
+        if (ok === false && state.currentUser) state._pendingSave = true;
         return ok;
       });
       _saveChain = job.catch(() => false);
@@ -2797,8 +2522,7 @@
         if (toastText !== '') showToast('Не сохранено: база не загружена с сервера программы. Перезапустите программу.', true);
         return false;
       }
-      // водитель — только просмотр и печать: его окно ничего в базу не пишет
-      if (!state.currentUser || state.currentUser.role !== 'admin') return false;
+      if (!state.currentUser) return false;   // без входа окно ничего в базу не пишет
       syncOrgToProfiles();   // v9.0.0: реквизиты организации во всех карточках — те же, что на странице «Организация»
       const payloadObj = {
         appVersion: state.appVersion,
@@ -2809,7 +2533,6 @@
         headerTemplates: state.headerTemplates,
         customPairKm: state.customPairKm,
         savedDocuments: state.savedDocuments,
-        fines: state.fines || [],
         organization: state.organization || {},   // v9.0.0: организация одна на всех
         _rev: state._rev                        // v9.0.0: с какой версией базы работало окно
       };
@@ -3087,56 +2810,24 @@
     function applyAuthenticatedUser(user, showWelcomeToast = true) {
       state.currentUser = user;
 
-      const isAdmin = user.role === 'admin';
+      // v9.0.0: в программе только администраторы — у каждого полный доступ, как у главного
       const nameEl = document.getElementById('currentUserName');
       const roleEl = document.getElementById('currentUserRoleBadge');
-      const usersBtn = document.getElementById('headerUsersRolesBtn');
       const adminMain = document.getElementById('adminInterface');
-      const driverMain = document.getElementById('driverInterface');
 
       nameEl.textContent = user.fullName || user.login;
       const avatarEl = document.getElementById('currentUserAvatar');
       if (avatarEl) avatarEl.textContent = userInitials(user.fullName || user.login);
-      if (isAdmin) {
-        roleEl.textContent = 'Администратор';
-        if (usersBtn) usersBtn.classList.remove('hidden');
-        adminMain.classList.remove('hidden');
-        driverMain.classList.add('hidden');
-        document.body.classList.remove('driver-mode'); // v8: сайдбар виден администратору
+      roleEl.textContent = 'Администратор';
+      adminMain.classList.remove('hidden');
 
-        if (user.assignedProfileId && user.assignedProfileId !== 'ALL') {
-          state.activeProfileId = user.assignedProfileId;
-        }
-        renderHeaderAndSelectors();
-        syncSettingsInputs();
-        renderAllGeneratorViews();
-        switchTab(state.currentTab || 'overview');
-      } else {
-        roleEl.textContent = 'Водитель · просмотр и печать';
-        if (usersBtn) usersBtn.classList.add('hidden');
-        setTopbarTitle('Мои путевые листы', 'Личный кабинет водителя');
-        adminMain.classList.add('hidden');
-        driverMain.classList.remove('hidden');
-        document.body.classList.add('driver-mode'); // v8: водителю сайдбар скрыт
-
-        // v9.0.0 (В5): без назначенной карточки водитель не получает ни первой попавшейся карточки, ни всех сразу
-        const assignedId = (user.assignedProfileId && user.assignedProfileId !== 'ALL') ? user.assignedProfileId : '';
-        state.activeProfileId = assignedId;
-        const prof = getActiveProfile();
-        const pKeys = getSortedPeriodKeys(prof);
-        if (!pKeys.includes(state.currentMonthKey)) {
-          state.currentMonthKey = pKeys[pKeys.length - 1] || pKeys[0];
-        }
-        state.selectedDayIndex = 0;
-        renderDriverInterface();
-      }
+      renderHeaderAndSelectors();
+      syncSettingsInputs();
+      renderAllGeneratorViews();
+      switchTab(state.currentTab || 'overview');
 
       if (showWelcomeToast) {
-        showToast(`Вы вошли как: ${user.fullName || user.login} (${isAdmin ? 'Администратор' : 'Водитель'})`);
-        // v9.0.0 (В5): водитель без карточки сразу знает, почему экран пустой
-        if (!isAdmin && !(state.profiles || []).some(p => p && p.id === state.activeProfileId)) {
-          showToast('Ваша карточка водителя ещё не назначена — обратитесь к администратору.', true);
-        }
+        showToast(`Вы вошли как: ${user.fullName || user.login} (Администратор)`);
       }
     }
 
@@ -3388,7 +3079,6 @@
       generator: ['Работа', 'Путевые листы'],
       fuel: ['Работа', 'Чеки ГСМ'],
       documents: ['Работа', 'Документы'],
-      fines: ['Работа', 'Штрафы'],
       settings: ['Справочники', 'Организация'],
       profiles: ['Справочники', 'Водители и автомобили'],
       dwg: ['Справочники', 'Карты и адреса'],
@@ -3409,9 +3099,6 @@
     }
 
     function switchTab(tab, opts = {}) {
-      if (state.currentUser && state.currentUser.role !== 'admin') {
-        return;
-      }
       if (!opts.skipGuard && tab !== state.currentTab && hasDirtyForms()) {
         // v9.0.0: уходим со страницы, где есть несохранённые правки — сначала спрашиваем
         guardDirtyForms().then(ok => { if (ok) switchTab(tab, Object.assign({}, opts, { skipGuard: true })); });
@@ -3420,7 +3107,7 @@
       const prevTab = state.currentTab;
       state.currentTab = tab;
       if (!opts.fromHistory && (prevTab !== tab || !window._navInit)) navPush({ tab, docSel: tab === 'documents' ? docsUi.sel : null });
-      const views = ['overview', 'settings', 'appsettings', 'generator', 'fuel', 'dwg', 'profiles', 'users', 'documents', 'fines'];
+      const views = ['overview', 'settings', 'appsettings', 'generator', 'fuel', 'dwg', 'profiles', 'users', 'documents'];
       const meta = TAB_TITLES[tab];
       if (meta) setTopbarTitle(meta[1], meta[0]);
       views.forEach(t => {
@@ -3450,8 +3137,6 @@
         loadNotifySettings();
         loadMailSettings();
         renderSecurityCard();
-      } else if (tab === 'fines') {
-        renderFines();
       } else if (tab === 'generator') {
         renderHeaderAndSelectors();
         renderAllGeneratorViews();
@@ -4880,12 +4565,7 @@
     async function ensureOutputIntegrity(prof, per) {
       let problems = findPeriodIntegrityProblems(prof, per);
       if (!problems.length) return true;
-      const isAdmin = state.currentUser && state.currentUser.role === 'admin';
       const list = problems.slice(0, 5).join('\n') + (problems.length > 5 ? `\n… и ещё ${problems.length - 5}` : '');
-      if (!isAdmin) {
-        alert('Печать остановлена: в расчёте топлива есть нарушения.\n\n' + list + '\n\nОбратитесь к администратору — ему нужно открыть этот месяц, программа пересчитает цепочку остатков.');
-        return false;
-      }
       if (!confirm('В расчёте топлива есть нарушения — такой месяц печатать нельзя:\n\n' + list + '\n\nПересчитать цепочку остатков сейчас и продолжить?')) return false;
       syncCrossMonthCarryOver(prof);
       problems = findPeriodIntegrityProblems(prof, per);
@@ -5609,12 +5289,8 @@
         return;
       }
       state.selectedDayIndex = idx;
-      if (state.currentUser && state.currentUser.role === 'driver') {
-        renderDriverInterface();
-      } else {
-        renderDaysTable();
-        renderSelectedDayDetails();
-      }
+      renderDaysTable();
+      renderSelectedDayDetails();
     }
 
     function renderSelectedDayDetails() {
@@ -5985,112 +5661,6 @@
       });
     }
 
-    // =========================================================================
-    // ИНТЕРФЕЙС ВОДИТЕЛЯ (ТОЛЬКО ЧТЕНИЕ И ПЕЧАТЬ ПЛ)
-    // =========================================================================
-    function renderDriverInterface() {
-      const prof = getActiveProfile();
-      // v9.0.0 (В5): водителю без назначенной карточки не достаётся ни первая попавшаяся карточка, ни все сразу
-      if (!prof || prof.isBlankFallback) {
-        document.getElementById('drvHeaderTitle').textContent = 'Карточка водителя не назначена';
-        ['drvCarInfo', 'drvTankInfo', 'drvNameInfo', 'drvDocsInfo', 'drvOrgInfo', 'drvBaseInfo'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = '—'; });
-        const selM0 = document.getElementById('drvSelectMonth');
-        if (selM0) selM0.innerHTML = '<option value="">— Периоды не созданы —</option>';
-        ['drvDaysTableBody', 'drvRouteLegsBody', 'drvInlineFrontA4', 'drvInlineBackA4'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
-        document.getElementById('drvSelectedDayTitle').textContent = 'Обратитесь к администратору';
-        document.getElementById('drvSelectedDaySub').textContent = 'Администратор должен выбрать вашу карточку водителя в разделе «Пользователи и доступ» — тогда здесь появятся ваши путевые листы.';
-        ['drvDayStartTank', 'drvDayRefuel', 'drvDayKm', 'drvDayEndTank'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = '—'; });
-        document.querySelectorAll('#driverInterface button').forEach(el => { el.disabled = true; });   // печатать нечего
-        return;
-      }
-      document.querySelectorAll('#driverInterface button').forEach(el => { el.disabled = false; });
-
-      document.getElementById('drvHeaderTitle').textContent = `Путевые листы: ${prof.driverFull}`;
-      document.getElementById('drvCarInfo').textContent = [prof.carModel, prof.carPlate].filter(Boolean).join(' · ') || 'Автомобиль не задан';
-      document.getElementById('drvTankInfo').textContent = `Бак: ${numText(prof.tankCap, 'л')} • АИ-${prof.defaultFuelGrade || '92'}`;
-      document.getElementById('drvNameInfo').textContent = prof.driverFull;
-      document.getElementById('drvDocsInfo').textContent = `ВУ: ${prof.license || '—'} • СНИЛС: ${prof.snils || '—'}`;
-      document.getElementById('drvOrgInfo').textContent = prof.orgShort;
-      document.getElementById('drvBaseInfo').textContent = `База: ${prof.baseAddress}`;
-
-      const pKeys = getSortedPeriodKeys(prof);
-      if (!pKeys.includes(state.currentMonthKey)) {
-        state.currentMonthKey = pKeys[pKeys.length - 1] || '';
-      }
-      const selM = document.getElementById('drvSelectMonth');
-      selM.innerHTML = pKeys.length ? pKeys.map(k => {
-        const per = prof.periods[k];
-        const actCount = (per.days || []).filter(x => !x.excluded).length;
-        return `<option value="${k}" ${k === state.currentMonthKey ? 'selected' : ''}>${per.title} (${actCount} раб. дн.)</option>`;
-      }).join('') : '<option value="">— Периоды не созданы —</option>';
-
-      const days = getCurrentMonthDays();
-      const tbodyDays = document.getElementById('drvDaysTableBody');
-      tbodyDays.innerHTML = days.map((d, idx) => {
-        if (d.excluded) return '';
-        const isSel = idx === state.selectedDayIndex;
-        const hasRef = d.refueled > 0;
-        return `
-          <tr onclick="selectDay(${idx})" class="cursor-pointer transition ${isSel ? 'pv-row-sel font-bold' : 'hover:bg-slate-50'}">
-            <td class="py-2.5 px-3 whitespace-nowrap">${d.date_ru} <span class="text-[10px] text-slate-500">${d.weekday}</span>${dayRefuelBadge(d)}</td>
-            <td class="py-2.5 px-2 text-right font-semibold">${d.km} км</td>
-            <td class="py-2.5 px-3 text-right font-bold text-blue-700">${d.end_tank.toFixed(1)} л</td>
-          </tr>
-        `;
-      }).join('');
-
-      const d = days[state.selectedDayIndex] || days.find(x => !x.excluded) || days[0] || {
-        date_ru: '',
-        weekday: '',
-        km: 0,
-        city_km: 0,
-        fuel_grade: prof.defaultFuelGrade || '92',
-        legs: [],
-        // v7.3.3: поля ниже обязательны — иначе toFixed() падает на пустом профиле
-        start_tank: 0,
-        end_tank: 0,
-        refueled: 0,
-        azs_time: ''
-      };
-
-      document.getElementById('drvSelectedDayTitle').textContent = `Путевой лист от ${d.date_ru} (${d.weekday})`;
-      const dayTimes = getDayDepArrTimes(prof, d);
-      document.getElementById('drvSelectedDaySub').textContent =
-        `Выезд: ${dayTimes.dep} • Возврат: ${dayTimes.arr} • Автомобиль: ${prof.carModel} (${prof.carPlate})`;
-      document.getElementById('drvDayStartTank').textContent = `${d.start_tank.toFixed(2)} л`;
-      document.getElementById('drvDayRefuel').textContent = d.refueled > 0 ? `+${d.refueled} л (${d.azs_time})` : 'Без заправки';
-      document.getElementById('drvDayKm').textContent = `${d.km} км (город: ${d.city_km} км)`;
-      document.getElementById('drvDayEndTank').textContent = `${d.end_tank.toFixed(2)} л`;
-
-      const legsBody = document.getElementById('drvRouteLegsBody');
-      legsBody.innerHTML = d.legs.map((leg, i) => `
-        <tr>
-          <td class="py-2 px-2 border-r border-slate-200 text-center font-bold text-slate-600">${i + 1}</td>
-          <td class="py-2 px-3 border-r border-slate-200">${leg.from}</td>
-          <td class="py-2 px-3 border-r border-slate-200 font-semibold text-slate-900">${leg.to}</td>
-          <td class="py-2 px-2 border-r border-slate-200 text-center font-mono">${leg.dep}</td>
-          <td class="py-2 px-2 border-r border-slate-200 text-center font-mono">${leg.arr}</td>
-          <td class="py-2 px-2 text-center font-bold text-blue-700">${leg.km}</td>
-        </tr>
-      `).join('');
-
-      const frontEl = document.getElementById('drvInlineFrontA4');
-      const backEl = document.getElementById('drvInlineBackA4');
-      if (frontEl) {
-        frontEl.innerHTML = renderExactForm0345001Html(state.xlsSchema.s1, state.xlsSchema.styles, getFrontOverrides(prof, d), false);
-      }
-      if (backEl) {
-        backEl.innerHTML = renderExactForm0345001Html(state.xlsSchema.s2, state.xlsSchema.styles, getBackOverrides(prof, d), true);
-      }
-    }
-
-    function onDriverMonthChange() {
-      state.currentMonthKey = document.getElementById('drvSelectMonth').value;
-      state.selectedDayIndex = 0;
-      renderDriverInterface();
-    }
-
-    // =========================================================================
     // ТОЧНЫЙ ПРЕДПРОСМОТР ФОРМЫ 0345001 (ШАПКА И ОБОРОТ НА ВЕСЬ ЛИСТ А4)
     // =========================================================================
     function htmlEsc(str) {
@@ -6301,12 +5871,8 @@
         if (!days[nextIdx].excluded) break;
       }
       state.selectedDayIndex = nextIdx;
-      if (state.currentUser && state.currentUser.role === 'driver') {
-        renderDriverInterface();
-      } else {
-        renderDaysTable();
-        renderSelectedDayDetails();
-      }
+      renderDaysTable();
+      renderSelectedDayDetails();
       renderA4PreviewContent();
     }
 
@@ -7992,7 +7558,7 @@
     }
 
     async function saveBlobAsDocument(blob, fileName, type) {
-      if (!state.currentUser || state.currentUser.role !== 'admin') return; // водитель: только печать
+      if (!state.currentUser) return;
       try {
         const buf = await blob.arrayBuffer();
         const uint8 = new Uint8Array(buf);
@@ -8032,7 +7598,7 @@
     const DOC_CAT_SHORT = { receipts: 'Ведомости ГСМ', waybills: 'Путевые листы', driver: 'Водитель', car: 'Автомобиль', other: 'Прочее' };
     const DOC_KINDS = {
       driver: ['Водительское удостоверение', 'Медицинские документы', 'СНИЛС', 'Паспорт', 'Тахограф и карта водителя', 'Кадровые документы'],
-      car: ['Страховка (ОСАГО, КАСКО)', 'СТС', 'ПТС', 'Техосмотр (диагностическая карта)', 'Ремонт и обслуживание', 'Штрафы', 'Договоры на автомобиль']
+      car: ['Страховка (ОСАГО, КАСКО)', 'СТС', 'ПТС', 'Техосмотр (диагностическая карта)', 'Ремонт и обслуживание', 'Договоры на автомобиль']
     };
     const RU_MONTHS_NOM = ['', 'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
     const docsUi = { sel: { mode: 'all' }, open: {}, query: '', busy: false, checked: new Set() };
@@ -8417,9 +7983,6 @@
         return { file: file.name, duplicateOf: dup };
       }
       docsList().push(doc);
-      // v8.2.0: штрафы из постановления — сразу в реестр (машина по госномеру/СТС, водитель — по путевому листу)
-      let finesAdded = 0;
-      if (Array.isArray(data.fines) && data.fines.length) finesAdded = addFines(data.fines, 'document', doc.id).added;
       // v8.6.4: срок действия — в карточку профиля по виду (ОСАГО/техосмотр/ВУ/медсправка), если пусто или старее
       const dlField = docDeadlineField(doc.kind);
       if (dlField && doc.validUntil && doc.profileId && doc.profileWhy) {
@@ -8435,7 +7998,7 @@
         else if (n && n.message) { doc.receiptsApplied = true; doc.receiptsCount = data.receipts.length; doc.receiptsAppliedInfo = n.message; await saveAllState(n.message); }
         else { doc.receiptsApplied = false; showToast('Чеки не применились: у профиля нет бака/норм или не найден месяц', true); }
       }
-      return { file: file.name, doc, receipts: data.receipts || [], finesAdded };
+      return { file: file.name, doc, receipts: data.receipts || [] };
     }
     function docPathText(d) {
       const parts = [docProfileLabel(docProfileKey(d)), DOC_CAT_LABEL[d.category] || 'Прочее'];
@@ -8453,7 +8016,6 @@
         if (d.category === 'receipts' && d.receiptsCount) extra.push(`чеков: ${d.receiptsCount}`);
         if (d.receiptsCancelled) extra.push('чеки из файла пока не применены — вы отказались заменять уже внесённые');
         if (d.validUntil) extra.push(`действует до ${docFmtDate(d.validUntil)}`);
-        if (r.finesAdded) extra.push(`штрафов в реестр: ${r.finesAdded}`);
         const applyBtn = d.category === 'receipts' && (d.receiptsCount || d.receiptsCancelled) ? `<button type="button" class="btn btn-primary btn-xs mt-1.5" onclick="applyDocReceipts('${docEsc(d.storedName)}')">Применить чеки к путевым листам</button>` : '';
         return `<li class="dt-rep ${d.needsReview ? 'is-warn' : 'is-ok'}"><b>${docEsc(r.file)}</b>
           <span>→ ${docEsc(docPathText(d))}${extra.length ? ' · ' + docEsc(extra.join(' · ')) : ''}</span>
@@ -8868,8 +8430,7 @@
               Object.assign(d, c);
               d.type = { receipts: 'receipt', waybills: 'waybill' }[c.category] || 'document';
               delete d.needsReclassify;
-              // v8.6.4: повторный разбор тоже применяет: штрафы, срок в профиль, чеки одного найденного водителя
-              if (Array.isArray(data.fines) && data.fines.length) addFines(data.fines, 'document', d.id);
+              // v8.6.4: повторный разбор тоже применяет: срок в профиль, чеки одного найденного водителя
               const dlF = docDeadlineField(d.kind);
               if (dlF && d.validUntil && d.profileId && d.profileWhy) {
                 const pp = state.profiles.find(x => x.id === d.profileId);
@@ -8983,9 +8544,6 @@
       docPreviewModal: () => closeDocPreview(),
       printPreviewModal: () => togglePrintPreviewModal(false),
       newPeriodModal: () => toggleNewPeriodModal(false),
-      finesCheckModal: el => el.classList.add('hidden'),
-      finesPasteModal: el => el.classList.add('hidden'),
-      fineEditModal: el => el.classList.add('hidden'),
       vuPhotoModal: el => el.classList.add('hidden')
     };
     document.addEventListener('keydown', (e) => {
@@ -9310,20 +8868,9 @@
     function renderUsersTable() {
       const tbody = document.getElementById('usersTableBody');
       if (!tbody) return;
-      // v9.0.0 (В5): водителю карточку выбирают явно. Раньше новому водителю молча доставалась первая карточка
-      // из списка или «все профили» — и он видел чужие путевые листы. У водителя нет варианта «все профили»
-      const knownCard = id => state.profiles.some(p => p.id === id);
-      const cardOpts = cur => state.profiles.map(p =>
-        `<option value="${htmlEsc(p.id)}" ${cur === p.id ? 'selected' : ''}>${htmlEsc(p.driverFull || p.driverShort || 'Водитель')} • ${htmlEsc(p.carModel || '')} (${htmlEsc(p.carPlate || '')})</option>`).join('');
-
+      // v9.0.0: пользователи бывают только администраторы — с полными правами, как главный администратор
       tbody.innerHTML = state.users.map((u, idx) => {
         const isSelf = state.currentUser && u.id === state.currentUser.id;
-        const roleVal = u.role === 'admin' ? 'admin' : 'driver';
-        const curPid = String(u.assignedProfileId || '');
-        const noCard = roleVal === 'driver' ? driverAssignmentProblem(u) : '';
-        const profOpts = roleVal === 'admin'
-          ? `<option value="ALL" ${curPid === 'ALL' || !knownCard(curPid) ? 'selected' : ''}>Все профили (Полный доступ)</option>` + cardOpts(curPid)
-          : `<option value="" ${!knownCard(curPid) ? 'selected' : ''}>— карточка водителя не выбрана —</option>` + cardOpts(curPid);
         return `
           <tr class="hover:bg-slate-50">
             <td class="py-2.5 px-3 font-semibold text-slate-900">
@@ -9337,18 +8884,6 @@
             </td>
             <td class="py-2.5 px-2">
               <input type="email" value="${htmlEsc(u.email || '')}" placeholder="для сброса пароля" onchange="updateUserField(${idx}, 'email', this.value)" class="w-44 rounded-xl border border-slate-300 px-3 py-1.5 text-xs" />
-            </td>
-            <td class="py-2.5 px-2">
-              <select onchange="updateUserField(${idx}, 'role', this.value)" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs bg-white font-bold ${roleVal === 'admin' ? 'text-indigo-800' : 'text-slate-800'}">
-                <option value="admin" ${roleVal === 'admin' ? 'selected' : ''}>Администратор (полные права)</option>
-                <option value="driver" ${roleVal === 'driver' ? 'selected' : ''}>Водитель (только чтение и печать ПЛ)</option>
-              </select>
-            </td>
-            <td class="py-2.5 px-2">
-              <select onchange="updateUserField(${idx}, 'assignedProfileId', this.value)" class="w-full min-w-[230px] rounded-xl border border-slate-300 px-3 py-1.5 text-xs bg-white font-medium${noCard ? ' border-rose-400' : ''}">
-                ${profOpts}
-              </select>
-              ${noCard ? `<div class="text-[11px] font-semibold text-rose-700 mt-1 leading-snug">⚠ ${noCard} — без карточки водитель после входа увидит пустой экран</div>` : ''}
             </td>
             <td class="py-2.5 px-2 text-center">
               <button type="button" onclick="toggleUserActive(${idx})" class="pv-pill ${u.active !== false ? 'pv-pill-ok' : 'pv-pill-off'}" title="Нажмите, чтобы включить или отключить вход">
@@ -9379,12 +8914,6 @@
         if (val && !/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(val)) { showToast('Это не похоже на адрес почты', true); renderUsersTable(); return; }
       }
       state.users[idx][field] = val;
-      if (field === 'role') {
-        if (val === 'admin') state.users[idx].assignedProfileId = 'ALL';
-        // v9.0.0 (В20): пониженный до водителя администратор оставался с доступом «ко всем профилям»
-        else if (state.users[idx].assignedProfileId === 'ALL') state.users[idx].assignedProfileId = '';
-        renderUsersTable();
-      }
     }
 
     function toggleUserActive(idx) {
@@ -9402,25 +8931,22 @@
       return prefix + n;
     }
 
-    function addNewUserRow(roleType = 'driver') {
-      const isAdm = roleType === 'admin';
+    function addNewUserRow() {
+      // v9.0.0: пользователь — всегда администратор с полными правами; роль «водитель» убрана из программы
       const newU = {
         id: 'usr_' + Date.now(),
-        login: nextFreeLogin(isAdm ? 'admin_' : 'driver_'),
+        login: nextFreeLogin('admin_'),
         // v8.1.2: без пароля по умолчанию («123» давал вход кому угодно, пока его не сменят);
         // войти под новым пользователем можно только после того, как администратор задаст пароль
         password: '',
-        role: isAdm ? 'admin' : 'driver',
-        fullName: isAdm ? 'Новый Администратор' : 'Новый Водитель',
-        shortName: isAdm ? 'Админ' : 'Водитель',
-        assignedProfileId: isAdm ? 'ALL' : '',   // v9.0.0 (В5): карточку водителя выбирают явно — не первую попавшуюся и не «все»
+        role: 'admin',
+        fullName: 'Новый Администратор',
+        shortName: 'Админ',
         active: true
       };
       state.users.push(newU);
       renderUsersTable();
-      showToast(isAdm
-        ? 'Добавлен администратор с полными правами. Задайте логин и пароль (без пароля войти нельзя) и нажмите «Сохранить» внизу окна.'
-        : 'Добавлен водитель. Выберите его карточку (водителя и машину), задайте логин и пароль (без пароля войти нельзя) и нажмите «Сохранить» внизу окна.');
+      showToast('Добавлен администратор с полными правами. Задайте логин и пароль (без пароля войти нельзя) и нажмите «Сохранить» внизу окна.');
     }
 
     function deleteUserRow(idx) {
@@ -9457,17 +8983,6 @@
     }
 
     async function saveUsersTableBottom() {
-      // v9.0.0 (В20): водитель с «все профили» (осталось от роли администратора) сохраняется без карточки
-      state.users.forEach(u => { if (u.role !== 'admin' && u.assignedProfileId === 'ALL') u.assignedProfileId = ''; });
-      // v9.0.0 (В5): водителю без карточки после входа нечего показать — не сохраняем молча, говорим заранее
-      const broken = state.users.filter(u => u.role !== 'admin' && u.active !== false && driverAssignmentProblem(u));
-      if (broken.length) {
-        const yes = await pvAskChoice('Водителю не назначена карточка',
-          broken.map(u => `• ${u.fullName || u.login} — ${driverAssignmentProblem(u)}`).join('\n') +
-          '\n\nБез карточки водитель после входа увидит пустой экран — программа не показывает водителю чужие путевые листы. Сохранить как есть?',
-          [{ label: 'Сохранить как есть', value: 'yes' }, { label: 'Вернуться к таблице', value: null, kind: 'primary' }]);
-        if (yes !== 'yes') return;
-      }
       // v9.0.0: два пользователя с одним логином — входит только первый из них; не сохраняем молча
       const seenLogins = new Map();
       state.users.forEach(u => { const k = String(u.login || '').trim().toLowerCase(); if (k) seenLogins.set(k, (seenLogins.get(k) || 0) + 1); });
@@ -9485,7 +9000,7 @@
           document.getElementById('currentUserName').textContent = updatedSelf.fullName || updatedSelf.login;
         }
       }
-      await saveAllState('Пользователи и роли сохранены');
+      await saveAllState('Пользователи сохранены');
       renderUsersTable();
     }
     // =========================================================================
@@ -9807,7 +9322,7 @@
       p.waybillNumberPrefix = raw('inspWaybillNumber');
       p.depTimeDefault = dep || '9-00';
       p.arrTimeDefault = arr || '18-00';
-      // v8.2.0: сроки документов и СТС (для напоминаний и проверки штрафов)
+      // v8.2.0: сроки документов и СТС (для напоминаний)
       p.license = raw('inspLicense');
       p.licenseClass = raw('inspLicenseClass'); p.licenseIssued = raw('inspLicenseIssued');
       p.licenseValidUntil = raw('inspLicenseValidUntil'); p.medUntil = raw('inspMedUntil');
@@ -9836,11 +9351,9 @@
       const p = state.profiles.find(x => x.id === cardShownId());
       if (!p) return;
       const months = Object.keys(p.periods || {}).length;
-      const drivers = (state.users || []).filter(u => u && u.role === 'driver' && u.assignedProfileId === p.id);
       const v = await pvAskChoice('Удалить водителя?',
         `Удалить карточку «${p.driverFull || 'Без имени'}»${(p.carModel || p.carPlate) ? ' (' + [p.carModel, p.carPlate].filter(Boolean).join(', ') + ')' : ''}?\n` +
         `Вместе с ней удалятся расчётные месяцы и путевые листы (${months} ${pvPlural(months, 'месяц', 'месяца', 'месяцев')}).\n` +
-        (drivers.length ? 'Этому водителю назначен вход в программу — после удаления назначьте ему другую карточку.\n' : '') +
         'Документы из раздела «Документы» останутся на месте.',
         [{ label: 'Удалить', value: 'yes', kind: 'danger' }, { label: 'Отмена', value: null }]);
       if (v !== 'yes') return;
@@ -9900,7 +9413,7 @@
 
     function offerFirstRunWizard() {
       // первый запуск: администратор есть, водителей нет
-      if (!state.currentUser || state.currentUser.role !== 'admin' || state.profiles.length) return;
+      if (!state.currentUser || state.profiles.length) return;
       pvAskChoice('Начнём настройку?',
         'В программе ещё нет ни одного водителя.\nНастройка занимает три шага: организация → машина → водитель.\n' +
         'Остальных водителей потом добавите в разделе «Водители и автомобили».',
@@ -10012,7 +9525,7 @@
     }
 
     function openSetupWizard() {
-      if (!state.currentUser || state.currentUser.role !== 'admin') return;
+      if (!state.currentUser) return;
       wizardStep = 0;
       wizardTouched = false;
       const o = state.organization || {};
@@ -10238,7 +9751,7 @@
     }
 
     // =========================================================================
-    // v8.2.0: ВОДИТЕЛЬСКОЕ УДОСТОВЕРЕНИЕ ПО ФОТО · СРОКИ · ШТРАФЫ ПО МАШИНАМ
+    // v8.2.0: ВОДИТЕЛЬСКОЕ УДОСТОВЕРЕНИЕ ПО ФОТО · СРОКИ
     // Фото распознаётся прямо в окне программы (tesseract.js) — снимок никуда не отправляется,
     // из интернета скачивается только сама библиотека и словари (один раз, потом из кэша).
     // =========================================================================
@@ -11664,7 +11177,6 @@
         state._deadlines = d.items || [];
       } catch (e) { state._deadlines = state._deadlines || []; }
       renderDeadlinesPanel();
-      renderFinesBadge();
       return state._deadlines;
     }
     function renderDeadlinesPanel() {
@@ -11678,17 +11190,19 @@
             <span class="dl-chip ${dlClass(it.daysLeft)}">${htmlEsc(it.until.split('-').reverse().join('.'))} · ${dlDaysText(it.daysLeft)}</span>
           </div>`).join('') : '<div class="pv-empty">Ближайшие 60 дней ничего не истекает. Сроки ОСАГО, ВУ, техосмотра и медсправки задаются в карточке водителя.</div>';
       }
-      const drv = document.getElementById('drvAlerts');
-      if (drv) {
-        const mine = (state._deadlines || []).filter(it => it.daysLeft <= 30);
-        const fines = finesList().filter(f => f.status === 'unpaid');
-        if (state.currentUser && state.currentUser.role !== 'admin' && (mine.length || fines.length)) {
-          drv.innerHTML = '<div class="pv-h2 mb-1">Сроки и штрафы</div>' +
-            mine.map(it => `<div class="dl-row"><b>${htmlEsc(it.label)}</b><span class="dl-chip ${dlClass(it.daysLeft)}">${htmlEsc(it.until.split('-').reverse().join('.'))} · ${dlDaysText(it.daysLeft)}</span></div>`).join('') +
-            fines.map(f => `<div class="dl-row"><span>Штраф ${htmlEsc(fineWhen(f))} · ${htmlEsc(f.article ? 'ст. ' + f.article : '')}</span><b>${fmtRub(f.amount)}</b></div>`).join('');
-          drv.classList.remove('hidden');
-        } else drv.classList.add('hidden');
-      }
+    }
+
+    // v9.0.0: при переходе с прежних версий из базы ушли пользователи-водители и записи штрафов
+    // (роль «водитель» и раздел «Штрафы» убраны из программы) — говорим об этом один раз
+    function showRemovedNotice() {
+      const n = state._removedNotice;
+      state._removedNotice = null;
+      if (!n) return;
+      const parts = [];
+      if (n.driverUsers) parts.push(`пользователей-водителей: ${n.driverUsers}`);
+      if (n.fines) parts.push(`записей о штрафах: ${n.fines}`);
+      if (!parts.length) return;
+      showToast(`Программа обновлена: роль «водитель» и раздел «Штрафы» убраны. Из базы удалено — ${parts.join(', ')}.`, true);
     }
     function notifyUrgentOnLogin() {
       const urgent = (state._deadlines || []).filter(it => it.daysLeft <= 14);
@@ -11710,219 +11224,8 @@
       document.getElementById('vuStatusChip').innerHTML = p.licenseValidUntil ? dlChip('ВУ', p.licenseValidUntil) : '';
       document.getElementById('carPlateVisual').innerHTML = plateHtml(p.carPlate);
       document.getElementById('carModelVisual').textContent = p.carModel || '—';
-      document.getElementById('carStsVisual').textContent = p.carSts ? `СТС ${p.carSts}` : 'СТС не указано — нужно для проверки штрафов';
+      document.getElementById('carStsVisual').textContent = p.carSts ? `СТС ${p.carSts}` : 'СТС не указано';
       document.getElementById('carChips').innerHTML = [dlChip('ОСАГО', p.osagoUntil), dlChip('Техосмотр', p.tehosmotrUntil), dlChip('Медсправка', p.medUntil)].join('');
-      const fines = finesList().filter(f => fineCarProfileIds(f).includes(p.id));
-      const unpaid = fines.filter(f => f.status === 'unpaid');
-      document.getElementById('carFinesLine').innerHTML = fines.length
-        ? `Штрафов по машине: ${fines.length}, не оплачено: <b>${unpaid.length}</b> на <b>${fmtRub(unpaid.reduce((s, f) => s + (Number(f.amount) || 0), 0))}</b>`
-        : 'Штрафов по машине нет в реестре';
-    }
-
-    // ---------- штрафы ----------
-    function finesList() { if (!Array.isArray(state.fines)) state.fines = []; return state.fines; }
-    function fmtRub(v) { const n = Number(v) || 0; return n.toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ₽'; }
-    function normPlate(s) {
-      const map = { A: 'А', B: 'В', E: 'Е', K: 'К', M: 'М', H: 'Н', O: 'О', P: 'Р', C: 'С', T: 'Т', Y: 'У', X: 'Х' };
-      return String(s || '').toUpperCase().replace(/Ё/g, 'Е').replace(/[ABEKMHOPCTYX]/g, ch => map[ch]).replace(/[^0-9А-Я]/g, '');
-    }
-    function fineWhen(f) { return [f.date ? f.date.split('-').reverse().join('.') : '', f.time || ''].filter(Boolean).join(' '); }
-    // Машина штрафа — по госномеру или СТС; если машину ведут несколько профилей — все они
-    function fineCarProfileIds(f) {
-      const plate = normPlate(f.plate), sts = String(f.sts || '').replace(/\s/g, '').toUpperCase();
-      const ids = state.profiles.filter(p => (plate && normPlate(p.carPlate) === plate) || (sts && String(p.carSts || '').replace(/\s/g, '').toUpperCase() === sts)).map(p => p.id);
-      if (!ids.length && f.profileId) ids.push(f.profileId);
-      return ids;
-    }
-    function hasWaybillOn(prof, iso) {
-      return Object.values((prof && prof.periods) || {}).some(per => (per.days || []).some(d => d.date === iso && !d.excluded));
-    }
-    // Водитель штрафа — тот, у кого на эту машину есть путевой лист в день нарушения
-    function attributeFine(f) {
-      const ids = fineCarProfileIds(f);
-      const withWb = f.date ? ids.filter(id => hasWaybillOn(state.profiles.find(p => p.id === id), f.date)) : [];
-      if (withWb.length === 1) return { profileId: withWb[0], how: `путевой лист ${f.date.split('-').reverse().join('.')}` };
-      if (withWb.length > 1) return { profileId: '', how: 'в этот день путевые листы у нескольких водителей — выберите' };
-      if (ids.length === 1) return { profileId: ids[0], how: f.date ? 'машина водителя (в этот день путевого листа нет)' : 'машина водителя' };
-      if (ids.length > 1) return { profileId: '', how: 'машину ведут несколько водителей, путевого листа на дату нет — выберите' };
-      return { profileId: f.profileId || '', how: f.profileId ? 'выбран вручную' : 'машина не найдена по госномеру/СТС — укажите' };
-    }
-    function addFines(list, source, docId) {
-      let added = 0, dup = 0;
-      (list || []).forEach(raw => {
-        const f = Object.assign({}, raw);
-        delete f.carProfileIds;
-        const same = finesList().find(x => (f.uin && x.uin === f.uin) || (!f.uin && !x.uin && x.date === f.date && x.time === f.time && Number(x.amount) === Number(f.amount) && normPlate(x.plate) === normPlate(f.plate)));
-        if (same) {
-          // повтор: обновляем статус «оплачен», если пришёл новый
-          if (f.status === 'paid' && same.status !== 'paid') same.status = 'paid';
-          dup++; return;
-        }
-        f.id = 'fine_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
-        f.source = source || 'manual';
-        if (docId) f.docId = docId;
-        f.addedAt = new Date().toISOString().slice(0, 10);
-        if (!f.plate && f.profileId) f.plate = (state.profiles.find(p => p.id === f.profileId) || {}).carPlate || '';
-        const a = attributeFine(f);
-        f.profileId = a.profileId; f.attribution = a.how;
-        finesList().push(f);
-        added++;
-      });
-      return { added, dup };
-    }
-    function renderFinesBadge() {
-      const n = finesList().filter(f => f.status === 'unpaid').length;
-      const b = document.getElementById('sbFinesBadge');
-      if (b) { b.textContent = n; b.classList.toggle('hidden', !n); }
-    }
-    function openFinesFor(profileId) {
-      const p = state.profiles.find(x => x.id === profileId);
-      switchTab('fines');
-      const sel = document.getElementById('fnFilterCar');
-      if (sel && p) { sel.value = normPlate(p.carPlate) || ''; renderFines(); }
-    }
-    function renderFines() {
-      const body = document.getElementById('fnTableBody');
-      if (!body) return;
-      const all = finesList();
-      const cars = [...new Set(state.profiles.map(p => normPlate(p.carPlate)).concat(all.map(f => normPlate(f.plate))).filter(Boolean))].sort();
-      const carSel = document.getElementById('fnFilterCar');
-      const prevCar = carSel.value;
-      carSel.innerHTML = '<option value="">Все машины</option>' + cars.map(c => `<option value="${htmlEsc(c)}">${htmlEsc(c)}</option>`).join('');
-      carSel.value = cars.includes(prevCar) ? prevCar : '';
-      const st = document.getElementById('fnFilterStatus').value;
-      const rows = all.filter(f => (!carSel.value || normPlate(f.plate) === carSel.value || fineCarProfileIds(f).some(id => normPlate((state.profiles.find(p => p.id === id) || {}).carPlate) === carSel.value))
-        && (st === 'all' || f.status === st)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-      const unpaid = all.filter(f => f.status === 'unpaid');
-      const today = new Date(new Date().toDateString());
-      const soon = unpaid.filter(f => f.discountUntil && (new Date(f.discountUntil + 'T00:00:00') - today) / 86400000 <= 7 && new Date(f.discountUntil + 'T00:00:00') >= today);
-      document.getElementById('fnKpiUnpaid').textContent = unpaid.length;
-      document.getElementById('fnKpiUnpaidSum').textContent = 'на ' + fmtRub(unpaid.reduce((s, f) => s + (Number(f.amount) || 0), 0));
-      document.getElementById('fnKpiDisc').textContent = soon.length;
-      document.getElementById('fnKpiNoDriver').textContent = all.filter(f => !f.profileId).length;
-      document.getElementById('fnKpiTotal').textContent = all.length;
-      document.getElementById('fnKpiPaid').textContent = `оплачено: ${all.filter(f => f.status === 'paid').length}`;
-      const stName = { unpaid: 'Не оплачен', paid: 'Оплачен', disputed: 'Обжалуется', cancelled: 'Отменён' };
-      const stCls = { unpaid: 'dl-bad', paid: 'dl-ok', disputed: 'dl-warn', cancelled: 'dl-none' };
-      body.innerHTML = rows.length ? rows.map(f => {
-        const p = state.profiles.find(x => x.id === f.profileId);
-        const profOpts = '<option value="">— не определён —</option>' + fineCarProfileIds(f).concat(state.profiles.map(x => x.id)).filter((v, i, a) => a.indexOf(v) === i)
-          .map(id => { const pp = state.profiles.find(x => x.id === id); return pp ? `<option value="${htmlEsc(id)}" ${id === f.profileId ? 'selected' : ''}>${htmlEsc(pp.driverShort || pp.driverFull || id)}</option>` : ''; }).join('');
-        const disc = f.discountUntil ? `<div class="text-slate-500">скидка до ${htmlEsc(f.discountUntil.split('-').reverse().join('.'))}${f.discountAmount ? ' — ' + fmtRub(f.discountAmount) : ''}</div>` : '';
-        return `<tr>
-          <td class="whitespace-nowrap font-bold">${htmlEsc(fineWhen(f) || '—')}${f.uin ? `<div class="text-[10px] text-slate-400 font-mono">УИН ${htmlEsc(f.uin)}</div>` : ''}</td>
-          <td>${plateHtml(f.plate || (p && p.carPlate) || '')}</td>
-          <td><select class="pv-input !py-1 !text-xs min-w-[150px]" onchange="setFineDriver('${htmlEsc(f.id)}', this.value)">${profOpts}</select><div class="text-[10.5px] text-slate-500 mt-1">${htmlEsc(f.attribution || '')}</div></td>
-          <td>${f.article ? `<b>ст. ${htmlEsc(f.article)}</b> ` : ''}${htmlEsc(f.description || '')}${f.place ? `<div class="text-slate-500">${htmlEsc(f.place)}</div>` : ''}</td>
-          <td class="whitespace-nowrap"><b>${f.amount ? fmtRub(f.amount) : '—'}</b>${disc}</td>
-          <td><span class="dl-chip ${stCls[f.status] || 'dl-none'}">${stName[f.status] || f.status}</span></td>
-          <td class="whitespace-nowrap">
-            ${f.status !== 'paid' ? `<button type="button" class="btn btn-soft btn-xs" onclick="setFineStatus('${htmlEsc(f.id)}','paid')">Оплачен</button>` : ''}
-            <button type="button" class="btn btn-secondary btn-xs" onclick="openFineEdit('${htmlEsc(f.id)}')">Изм.</button>
-            ${(() => { const d = f.docId && docsList().find(x => x.id === f.docId); return d ? `<button type="button" class="btn btn-secondary btn-xs" onclick="openDocPreview('${htmlEsc(d.storedName)}')">Док.</button>` : ''; })()}
-            <button type="button" class="btn btn-danger btn-xs" onclick="deleteFine('${htmlEsc(f.id)}')">✕</button>
-          </td></tr>`;
-      }).join('') : `<tr><td colspan="7" class="text-center text-slate-400 py-8">Штрафов ${st === 'unpaid' ? 'к оплате ' : ''}нет. Загрузите постановления или вставьте текст проверки.</td></tr>`;
-      renderFinesBadge();
-    }
-    async function setFineStatus(id, status) {
-      const f = finesList().find(x => x.id === id); if (!f) return;
-      f.status = status; renderFines(); await saveAllState('Статус штрафа изменён'); loadDeadlines();
-    }
-    async function setFineDriver(id, pid) {
-      const f = finesList().find(x => x.id === id); if (!f) return;
-      f.profileId = pid; f.attribution = pid ? 'выбран вручную' : 'не определён';
-      renderFines(); await saveAllState('Водитель штрафа указан'); loadDeadlines();
-    }
-    function deleteFine(id) {
-      const f = finesList().find(x => x.id === id); if (!f) return;
-      askDeleteConfirmation('Удаление штрафа', `Удалить штраф ${fineWhen(f)} на ${fmtRub(f.amount)} из реестра?`, async () => {
-        state.fines = finesList().filter(x => x.id !== id); renderFines(); await saveAllState('Штраф удалён из реестра'); loadDeadlines();
-      });
-    }
-    let fineEditId = null;
-    function openFineEdit(id) {
-      fineEditId = id;
-      const f = id ? finesList().find(x => x.id === id) : { status: 'unpaid', profileId: state.activeProfileId };
-      document.getElementById('feTitle').textContent = id ? 'Штраф' : 'Новый штраф';
-      document.getElementById('feProfile').innerHTML = '<option value="">— не определён —</option>' + state.profiles.map(p => `<option value="${htmlEsc(p.id)}">${htmlEsc((p.driverShort || p.driverFull || 'без имени') + ' · ' + (p.carPlate || ''))}</option>`).join('');
-      document.getElementById('feProfile').value = f.profileId || '';
-      document.getElementById('feUin').value = f.uin || '';
-      document.getElementById('feDate').value = f.date || '';
-      document.getElementById('feTime').value = f.time || '';
-      document.getElementById('feArticle').value = f.article || '';
-      document.getElementById('feAmount').value = f.amount || '';
-      document.getElementById('feDiscountUntil').value = f.discountUntil || '';
-      document.getElementById('feStatus').value = f.status || 'unpaid';
-      document.getElementById('feDesc').value = [f.description, f.place].filter(Boolean).join(' · ');
-      document.getElementById('fineEditModal').classList.remove('hidden');
-    }
-    async function saveFineEdit() {
-      const v = id => document.getElementById(id).value.trim();
-      const pid = v('feProfile');
-      const prof = state.profiles.find(p => p.id === pid);
-      const data = { uin: v('feUin').replace(/\s/g, ''), date: v('feDate'), time: v('feTime'), article: v('feArticle'),
-        amount: Number(v('feAmount').replace(',', '.')) || 0, discountUntil: v('feDiscountUntil'), status: v('feStatus'), description: v('feDesc') };
-      if (!data.date && !data.uin) { showToast('Укажите хотя бы дату нарушения или УИН', true); return; }
-      if (fineEditId) {
-        const f = finesList().find(x => x.id === fineEditId);
-        Object.assign(f, data, { profileId: pid, attribution: pid ? 'выбран вручную' : f.attribution });
-        if (prof && !f.plate) f.plate = prof.carPlate;
-      } else {
-        addFines([Object.assign(data, { plate: prof ? prof.carPlate : '', sts: prof ? prof.carSts : '', profileId: pid })], 'manual');
-      }
-      document.getElementById('fineEditModal').classList.add('hidden');
-      renderFines(); await saveAllState('Штраф сохранён'); loadDeadlines();
-    }
-    function openFinesCheck() {
-      const sel = document.getElementById('fcCar');
-      sel.innerHTML = state.profiles.map(p => `<option value="${htmlEsc(p.id)}">${htmlEsc((p.carPlate || 'без номера') + ' · ' + (p.carModel || '') + ' · ' + (p.driverShort || ''))}</option>`).join('');
-      sel.value = state.activeProfileId || (state.profiles[0] || {}).id || '';
-      renderFinesCheckData();
-      document.getElementById('finesCheckModal').classList.remove('hidden');
-    }
-    function renderFinesCheckData() {
-      const p = state.profiles.find(x => x.id === document.getElementById('fcCar').value) || {};
-      const plate = normPlate(p.carPlate); const m = plate.match(/^([А-Я]\d{3}[А-Я]{2})(\d{2,3})$/);
-      const row = (label, val) => `<div class="flex items-center justify-between gap-2 dl-row"><span class="text-slate-500">${label}</span><b class="font-mono">${htmlEsc(val || '— не указано')}</b>${val ? `<button type="button" class="btn btn-soft btn-xs" onclick="navigator.clipboard && navigator.clipboard.writeText('${htmlEsc(val)}'); showToast('Скопировано: ${htmlEsc(val)}')">копировать</button>` : ''}</div>`;
-      document.getElementById('fcData').innerHTML = row('Госномер', m ? m[1] : plate) + row('Регион', m ? m[2] : '') + row('СТС', String(p.carSts || '').replace(/\s/g, '')) +
-        (p.carSts ? '' : '<div class="text-amber-700 font-semibold">Укажите СТС в карточке водителя — без него ГИБДД не проверит.</div>');
-    }
-    function openFinesPaste() {
-      document.getElementById('fpText').value = '';
-      document.getElementById('fpPreview').innerHTML = '';
-      document.getElementById('fpStatus').textContent = '';
-      document.getElementById('fpAddBtn').classList.add('hidden');
-      document.getElementById('finesPasteModal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('fpText').focus(), 80);
-    }
-    let fpParsed = [];
-    async function parseFinesPaste() {
-      const text = document.getElementById('fpText').value;
-      if (!text.trim()) return;
-      document.getElementById('fpStatus').textContent = 'Разбираю…';
-      try {
-        const r = await fetch('/api/fines/parse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
-        fpParsed = r.ok ? ((await r.json()).fines || []) : [];
-      } catch (e) { fpParsed = []; }
-      document.getElementById('fpStatus').textContent = fpParsed.length ? `Найдено штрафов: ${fpParsed.length}` : 'Штрафов в тексте не нашлось (нужны УИН/номер постановления, дата и сумма).';
-      document.getElementById('fpPreview').innerHTML = fpParsed.map(f => `<div class="dl-row"><div><b>${htmlEsc(fineWhen(f) || 'дата ?')}</b> · ${htmlEsc(f.article ? 'ст. ' + f.article : '')} ${htmlEsc(f.plate || '')}<div class="text-slate-500">${htmlEsc(f.uin ? 'УИН ' + f.uin : '')} ${f.status === 'paid' ? '· оплачен' : ''}</div></div><b>${f.amount ? fmtRub(f.amount) : '—'}</b></div>`).join('');
-      document.getElementById('fpAddBtn').classList.toggle('hidden', !fpParsed.length);
-    }
-    async function addParsedFines() {
-      const r = addFines(fpParsed, 'paste');
-      document.getElementById('finesPasteModal').classList.add('hidden');
-      renderFines();
-      await saveAllState(`Штрафов добавлено: ${r.added}${r.dup ? `, уже были в реестре: ${r.dup}` : ''}`);
-      loadDeadlines();
-    }
-    async function onFinesFilesPicked(ev) {
-      const files = Array.from((ev && ev.target && ev.target.files) || []);
-      if (!files.length) return;
-      const before = finesList().length;
-      await ingestDocuments(files);
-      switchTab('fines');
-      showToast(`Разобрано файлов: ${files.length}, новых штрафов: ${finesList().length - before}`);
     }
 
     // ---------- Telegram ----------
@@ -12000,7 +11303,7 @@
       if (!st || !st.tab) return;
       navIndex = st.i || 0;
       updateBackBtn();
-      if (!state.currentUser || state.currentUser.role !== 'admin') return;
+      if (!state.currentUser) return;
       if (st.tab !== state.currentTab) switchTab(st.tab, { fromHistory: true });
       if (st.tab === 'documents' && st.docSel) docsSelect(st.docSel, { fromHistory: true });
     });
@@ -12102,7 +11405,7 @@
       const r = await pvModal({
         title: 'Загрузить базу из файла', danger: true, okLabel: 'Заменить базу',
         html: `<p>Файл: <b>${htmlEsc(f.name)}</b> (${(f.size / 1048576).toFixed(1)} МБ).</p>
-          <p><b>Текущая база программы будет заменена базой из файла</b> — водители, путевые листы, чеки, штрафы, пользователи и документы.
+          <p><b>Текущая база программы будет заменена базой из файла</b> — водители, путевые листы, чеки, пользователи и документы.
           Перед заменой программа сама сохранит копию текущей базы (её можно скачать здесь же).</p>
           <p>После загрузки войдите логином и паролем из загруженной базы.</p>`,
         fields: [{ id: 'pw', label: 'Ваш пароль (для подтверждения)', type: 'password', autocomplete: 'current-password', required: true }]
@@ -12121,7 +11424,7 @@
     async function backupReset() {
       const r = await pvModal({
         title: 'Начать с чистой базы', danger: true, okLabel: 'Очистить базу',
-        html: `<p><b>Будут удалены все водители, путевые листы, чеки, штрафы, пользователи и документы.</b> Настройки Telegram и почты останутся.</p>
+        html: `<p><b>Будут удалены все водители, путевые листы, чеки, пользователи и документы.</b> Настройки Telegram и почты останутся.</p>
           <p>Перед очисткой программа сохранит копию — её можно скачать здесь же или загрузить обратно.</p>
           <p>После очистки программа попросит создать администратора заново.</p>`,
         fields: [{ id: 'pw', label: 'Ваш пароль', type: 'password', autocomplete: 'current-password', required: true },
@@ -12303,15 +11606,15 @@
       initAuthFlowOnStartup(auth);
       if (auth.user && state._stateLoaded) showChainProblemsBannerIfAny();
       if (auth.user && state._stateLoaded) {
-        renderFinesBadge();
-        loadDeadlines().then(() => { if (state.currentUser && state.currentUser.role === 'admin') notifyUrgentOnLogin(); });
+        loadDeadlines().then(() => { if (state.currentUser) notifyUrgentOnLogin(); });
+        showRemovedNotice();
       }
       if (auth.user && state._stateLoaded) showOrgMigrationNotice();
       refreshVersionBadge();
       if (auth.user) checkPageServerVersionMatch();
       // v9.0.0: первый запуск — администратор есть, водителей ещё нет. Предлагаем мастер настройки
       if (auth.user && state._stateLoaded && !state.dbCorrupt && state.currentUser
-          && state.currentUser.role === 'admin' && !state.profiles.length) {
+          && !state.profiles.length) {
         setTimeout(offerFirstRunWizard, 400);
       }
     });
@@ -12340,7 +11643,7 @@
       state._orgMigratedNow = false;   // показываем один раз за открытие
       const list = state._orgConflicts || [];
       if (!list.length) return;
-      if (!state.currentUser || state.currentUser.role !== 'admin') return;
+      if (!state.currentUser) return;
       const bar = document.createElement('div');
       bar.id = 'orgNoticeBanner';
       bar.className = 'pv9-banner';
