@@ -214,9 +214,9 @@
       content: ''; position: absolute; left: -.9rem; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--pv-gradient);
     }
     .sidebar-item.sidebar-active svg { opacity: 1; color: var(--pv-teal-light); }
-    .sb-foot { padding: .9rem 1.1rem; border-top: 1px solid var(--pv-side-line); font-size: 11px; color: #5B6B84; font-weight: 600; }
+    .sb-foot { padding: .9rem 1.1rem; border-top: 1px solid var(--pv-side-line); font-size: 12px; color: #5B6B84; font-weight: 600; }
     /* v8.3.0: версия внизу сайдбара (как в других проектах владельца): строка версии + кнопка «Обновление» */
-    .sb-version { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0 0 6px; padding: 2px 0; background: none; border: 0; color: #8A9AB4; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; text-align: left; }
+    .sb-version { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0 0 6px; padding: 2px 0; background: none; border: 0; color: #8A9AB4; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: left; }
     .sb-version:hover .ver-tag { color: #fff; }
     .sb-version .ver-tag { font-variant-numeric: tabular-nums; letter-spacing: .2px; }
     .sb-version .ver-dot { width: 7px; height: 7px; border-radius: 50%; background: #64748B; flex: none; }
@@ -224,7 +224,7 @@
     .sb-version .ver-dot-new { background: #F59E0B; }
     .sb-version .ver-newtag { color: #FCD34D; font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
     .sb-version .ver-note { color: #5B6B84; font-weight: 600; }
-    .sb-update { display: flex; align-items: center; gap: 7px; width: 100%; margin: 0 0 8px; padding: 7px 10px; border-radius: 9px; background: rgba(245, 158, 11, .14); color: #FCD34D; border: 1px solid rgba(245, 158, 11, .4); font-size: 12px; font-weight: 700; text-align: left; }
+    .sb-update { display: flex; align-items: center; gap: 7px; width: 100%; margin: 0 0 8px; padding: 7px 10px; border-radius: 9px; background: rgba(245, 158, 11, .14); color: #FCD34D; border: 1px solid rgba(245, 158, 11, .4); font-size: 13px; font-weight: 700; text-align: left; }
     .sb-update:hover { background: rgba(245, 158, 11, .24); }
     .sb-update svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; flex: none; }
     .tb-back { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--pv-ink); border: 1px solid var(--pv-line); background: var(--pv-surface); flex: none; }
@@ -232,9 +232,9 @@
     .tb-back svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
     .pv-modal-wrap { position: fixed; inset: 0; z-index: 10000; background: rgba(15, 23, 42, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .pv-modal { background: var(--pv-surface, #fff); color: var(--pv-ink, #0f172a); border-radius: 16px; padding: 20px; width: min(460px, 100%); box-shadow: 0 20px 50px rgba(0,0,0,.3); border: 1px solid var(--pv-line, #e2e8f0); }
-    .pv-modal-err { color: #be123c; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 600; }
+    .pv-modal-err { color: #be123c; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; padding: 8px 10px; font-size: 13px; font-weight: 600; }
     .pv-code { font-family: ui-monospace, Consolas, monospace; font-size: 20px; font-weight: 800; letter-spacing: 2px; text-align: center; padding: 12px; border-radius: 12px; background: #f1f5f9; color: #0f172a; border: 1px dashed #94a3b8; user-select: all; }
-    .bk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 7px 0; border-bottom: 1px solid var(--pv-line, #e2e8f0); font-size: 12px; }
+    .bk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 7px 0; border-bottom: 1px solid var(--pv-line, #e2e8f0); font-size: 13px; }
     .bk-row:last-child { border-bottom: 0; }
     .bk-date { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 120px; }
     .bk-why { color: var(--pv-muted, #64748b); flex: 1; min-width: 140px; }
@@ -243,43 +243,55 @@
 
     /* ---------- Верхняя панель ---------- */
     .topbar { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--pv-surface) 92%, transparent); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--pv-line); }
-    .topbar-inner { max-width: 80rem; margin: 0 auto; padding: .7rem 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+    .topbar-inner { max-width: 140rem; margin: 0 auto; padding: .7rem 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
     .tb-title { min-width: 0; margin-right: auto; }
-    .tb-crumb { font-size: 11px; font-weight: 600; color: var(--pv-muted); letter-spacing: .02em; }
-    .tb-title h1 { font-size: 19px; line-height: 1.2; font-weight: 800; color: var(--pv-ink); letter-spacing: -.01em; }
+    .tb-crumb { font-size: 12px; font-weight: 600; color: var(--pv-muted); letter-spacing: .02em; }
+    .tb-title h1 { font-size: 20px; line-height: 1.2; font-weight: 800; color: var(--pv-ink); letter-spacing: -.01em; }
     .tb-context { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
     .tb-field { position: relative; display: flex; flex-direction: column; }
     .tb-field > span { position: absolute; left: .8rem; top: .32rem; font-size: 10px; font-weight: 700; color: var(--pv-muted); text-transform: uppercase; letter-spacing: .06em; pointer-events: none; }
     .tb-field select {
       appearance: none; -webkit-appearance: none; height: 46px; padding: 1rem 2.1rem .3rem .8rem; border-radius: 10px;
-      border: 1px solid var(--pv-line-strong); background-color: var(--pv-surface); color: var(--pv-ink); font-size: 13px; font-weight: 700;
+      border: 1px solid var(--pv-line-strong); background-color: var(--pv-surface); color: var(--pv-ink); font-size: 14px; font-weight: 700;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
       background-repeat: no-repeat; background-position: right .75rem center; cursor: pointer; max-width: 340px; text-overflow: ellipsis;
     }
     .tb-field select:hover { border-color: var(--pv-brand); }
     .tb-field select:focus { outline: none; border-color: var(--pv-brand); box-shadow: 0 0 0 3px rgba(0, 82, 204, .15); }
-    #headerProfileSelect { min-width: 250px; }
-    #selectMonth { min-width: 160px; }
+    .tb-field--profile select { min-width: 250px; }
+    .tb-field--month select { min-width: 160px; }
     .tb-right { display: flex; align-items: center; gap: .6rem; }
 
-/* v9.0.0: верхняя панель — в одну строку. Заголовок страницы и списки водителя и периода укорачиваются
-   многоточием, а блок пользователя не переносится на вторую строку (панель была вдвое выше на страницах
-   с длинным названием). Уже 1200px (или уже 641px) — как раньше, несколькими строками */
-@media (min-width: 641px) and (max-width: 1199px) {
-  .tb-right { margin-left: auto; }   /* перенёсся на вторую строку — встаёт по правому краю */
+/* v9.0.0: верхняя панель — в одну строку от 1600px: заголовок страницы не сокращается, а вся свободная
+   ширина достаётся окну водителя — запись «водитель • машина» видна целиком. Уже 1600px в одну строку
+   не помещается: там заголовок и запись водителя остаются целыми, а панель встаёт в две строки —
+   сверху «где мы / кто мы», снизу списки водителя и периода во всю ширину (раньше запись обрезалась) */
+@media (min-width: 641px) and (max-width: 1599px) {
+  .tb-title { flex: 0 1 auto; margin-right: auto; }
+  .tb-context { order: 3; flex: 1 1 100%; min-width: 0; }
+  .tb-context .tb-field select { min-width: 0; width: 100%; max-width: none; }
+  .tb-context .tb-field--profile { flex: 1 1 auto; min-width: 160px; }
+  .tb-context .tb-field--month { flex: 0 0 160px; }
+  .tb-right { flex: none; }
 }
-@media (min-width: 1200px) {   /* от 1200px: строке хватает места даже с открытым меню слева (256px) */
+
+@media (min-width: 1600px) {   /* от 1600px: строке хватает места даже с открытым меню слева (256px) */
   .topbar-inner { flex-wrap: nowrap; }
-  .tb-title { flex: 0 0 auto; overflow: hidden; }   /* заголовок страницы не сокращается — укорачиваются списки */
+  /* v9.0.0: заголовок страницы не сокращается, а вся свободная ширина достаётся окну водителя —
+     запись «водитель • машина» видна целиком, многоточие только когда места действительно нет */
+  .tb-title { flex: 0 0 auto; overflow: hidden; margin-right: 0; }
   .tb-title h1, .tb-crumb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tb-context { flex: 0 1 auto; min-width: 300px; flex-wrap: nowrap; overflow: hidden; }
-  .tb-context .tb-field { flex: 0 1 auto; min-width: 0; }
-  .tb-context .tb-field select { min-width: 0; width: auto; max-width: min(340px, 24vw); }
+  .tb-right { flex: none; }
+  .tb-context { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; justify-content: flex-end; }
+  .tb-context .tb-field { flex: 0 0 auto; min-width: 0; }
+  .tb-context .tb-field select { min-width: 0; width: 100%; max-width: none; }
+  .tb-context .tb-field--profile { flex: 1 1 auto; min-width: 160px; max-width: 640px; }
+  .tb-context .tb-field--month { flex: 0 0 160px; }
 }
     .tb-user { display: flex; align-items: center; gap: .55rem; padding: .25rem .35rem .25rem .25rem; }
     .tb-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--pv-gradient); color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; }
-    .tb-user-name { font-size: 13px; font-weight: 700; color: var(--pv-ink); line-height: 1.2; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tb-user-role { font-size: 11px; font-weight: 600; color: var(--pv-muted); line-height: 1.2; }
+    .tb-user-name { font-size: 14px; font-weight: 700; color: var(--pv-ink); line-height: 1.2; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tb-user-role { font-size: 12px; font-weight: 600; color: var(--pv-muted); line-height: 1.2; }
     .tb-icon-btn { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--pv-muted); border: 1px solid var(--pv-line); background: var(--pv-surface); transition: color .15s, border-color .15s, background .15s; flex: none; }
     .tb-icon-btn:hover { color: var(--pv-danger); border-color: var(--pv-danger-line); background: var(--pv-danger-soft); }
     .tb-icon-btn svg, .tb-burger svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -292,7 +304,7 @@
     }
 
     /* Бейдж версии (классы выставляет refreshVersionBadge) */
-    .ver-badge { font-size: 11.5px; font-weight: 700; padding: .3rem .6rem; border-radius: 999px; border: 1px solid; white-space: nowrap; transition: background .15s; }
+    .ver-badge { font-size: 12.5px; font-weight: 700; padding: .3rem .6rem; border-radius: 999px; border: 1px solid; white-space: nowrap; transition: background .15s; }
     .ver-ok { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
     .ver-ok:hover { background: #D1FAE5; }
     .ver-new { background: #FEF3C7; color: #92400E; border-color: #FCD34D; }
@@ -303,8 +315,8 @@
 
     /* ---------- Кнопки (единая система) ---------- */
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; border-radius: 10px; font-weight: 700; border: 1px solid transparent; cursor: pointer; transition: background .15s, border-color .15s, color .15s, box-shadow .15s; white-space: nowrap; line-height: 1.2; }
-    .btn { padding: .55rem 1rem; font-size: 13px; }
-    .btn-sm { padding: .36rem .7rem; font-size: 12px; border-radius: 8px; }
+    .btn { padding: .55rem 1rem; font-size: 14px; }
+    .btn-sm { padding: .36rem .7rem; font-size: 13px; border-radius: 8px; }
     label.btn { user-select: none; }
     .btn:disabled { opacity: .5; cursor: not-allowed; }
     .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(0, 82, 204, .25); }
@@ -325,25 +337,25 @@
       border-radius: var(--pv-radius) !important; border-color: var(--pv-line) !important; box-shadow: var(--pv-shadow) !important;
     }
     .pv-card { background: var(--pv-surface); border: 1px solid var(--pv-line); }
-    .pv-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--pv-muted); }
-    .pv-h2 { font-size: 16px; font-weight: 800; color: var(--pv-ink); letter-spacing: -.005em; }
-    .pv-sub { font-size: 12.5px; color: var(--pv-muted); }
+    .pv-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--pv-muted); }
+    .pv-h2 { font-size: 18px; font-weight: 800; color: var(--pv-ink); letter-spacing: -.005em; }
+    .pv-sub { font-size: 13.5px; color: var(--pv-muted); }
 
     /* v8 Шаг 4: поля и подписи единого вида */
-    .pv-label { display: block; font-size: 12px; font-weight: 700; color: var(--pv-ink-2); margin-bottom: .35rem; }
-    .pv-input { width: 100%; min-height: 40px; padding: .5rem .8rem; border-radius: 10px; border: 1px solid var(--pv-line-strong); background: var(--pv-surface); color: var(--pv-ink); font-size: 13px; font-weight: 700; transition: border-color .15s, box-shadow .15s; }
+    .pv-label { display: block; font-size: 13px; font-weight: 700; color: var(--pv-ink-2); margin-bottom: .35rem; }
+    .pv-input { width: 100%; min-height: 40px; padding: .5rem .8rem; border-radius: 10px; border: 1px solid var(--pv-line-strong); background: var(--pv-surface); color: var(--pv-ink); font-size: 14px; font-weight: 700; transition: border-color .15s, box-shadow .15s; }
     .pv-input:focus { outline: none; border-color: var(--pv-brand); box-shadow: 0 0 0 3px rgba(0, 82, 204, .15); }
     select.pv-input { appearance: none; -webkit-appearance: none; padding-right: 2rem; text-overflow: ellipsis;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
       background-repeat: no-repeat; background-position: right .7rem center; cursor: pointer; }
-    .pv-input-sm { min-height: 34px; padding: .35rem .6rem; font-size: 12px; }
+    .pv-input-sm { min-height: 34px; padding: .35rem .6rem; font-size: 13px; }
     .kpi-sm { padding: .65rem .8rem; box-shadow: none; }
-    .kpi.kpi-sm .k { font-size: 11.5px; }
+    .kpi.kpi-sm .k { font-size: 12.5px; }
     .kpi.kpi-sm .v { font-size: 17px; margin-top: .2rem; }
     .pv-season-sum { color: var(--pv-success-ink); }
     .pv-season-win { color: var(--pv-brand); }
     .day-stats > div { background: var(--pv-surface-2); border: 1px solid var(--pv-line); border-radius: 10px; padding: .55rem .7rem; }
-    .day-stats b { font-size: 13.5px; }
+    .day-stats b { font-size: 14.5px; }
 
     /* ---------- Обзор ---------- */
     .ov-hero { position: relative; overflow: hidden; border-radius: var(--pv-radius); background: var(--pv-side-bg); color: #fff; padding: 1.5rem; }
@@ -416,7 +428,7 @@
     .ru-plate .reg i::after { content: ""; width: 11px; height: 7px; background: linear-gradient(#fff 33%, #1d3f8f 33% 66%, #d22 66%); border: .5px solid #999; }
     .car-card { border-radius: 16px; padding: 14px 16px; border: 1px solid var(--pv-line, #e2e8f0); background: linear-gradient(180deg, #f8fafc, #eef2f7); min-height: 210px; }
     html.dark .car-card { background: linear-gradient(180deg, #1b2537, #141c2b); border-color: #2a3650; }
-    .dl-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+    .dl-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
     .dl-ok { background: #e7f8ef; color: #136c3d; border-color: #bde9cf; }
     .dl-warn { background: #fff5e0; color: #8a5300; border-color: #f7d9a0; }
     .dl-bad { background: #ffe8e8; color: #a11a1a; border-color: #f6baba; }
@@ -427,44 +439,44 @@
     html.dark .dl-none { background: rgba(148,163,184,.12); color: #94a3b8; border-color: rgba(148,163,184,.25); }
     .dl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: 12px; border: 1px solid var(--pv-line, #e2e8f0); }
     .dl-row + .dl-row { margin-top: 7px; }
-    .sb-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #e11d48; color: #fff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
-    .ov-plate { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem; border-radius: 7px; background: #fff; color: #0F172A; font-weight: 800; font-size: 13px; letter-spacing: .04em; border: 2px solid #0F172A; box-shadow: 0 0 0 1px rgba(255,255,255,.4); }
-    .ov-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 999px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); font-size: 12px; font-weight: 600; color: #DCE4F0; }
+    .sb-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #e11d48; color: #fff; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+    .ov-plate { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem; border-radius: 7px; background: #fff; color: #0F172A; font-weight: 800; font-size: 14px; letter-spacing: .04em; border: 2px solid #0F172A; box-shadow: 0 0 0 1px rgba(255,255,255,.4); }
+    .ov-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 999px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); font-size: 13px; font-weight: 600; color: #DCE4F0; }
     .ov-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem 1.5rem; margin-top: 1.25rem; padding-top: 1.1rem; border-top: 1px solid rgba(255, 255, 255, .1); position: relative; z-index: 1; }
-    .ov-facts .k { font-size: 10.5px; font-weight: 700; color: #7E8DA5; text-transform: uppercase; letter-spacing: .08em; }
-    .ov-facts .v { font-size: 13.5px; font-weight: 700; color: #fff; margin-top: .2rem; }
-    .ov-facts .s { font-size: 12px; color: #A9B4C6; margin-top: .1rem; }
+    .ov-facts .k { font-size: 11.5px; font-weight: 700; color: #7E8DA5; text-transform: uppercase; letter-spacing: .08em; }
+    .ov-facts .v { font-size: 14.5px; font-weight: 700; color: #fff; margin-top: .2rem; }
+    .ov-facts .s { font-size: 13px; color: #A9B4C6; margin-top: .1rem; }
     .kpi { background: var(--pv-surface); border: 1px solid var(--pv-line); border-radius: 12px; padding: .9rem 1rem; box-shadow: var(--pv-shadow); }
-    .kpi .k { font-size: 12px; font-weight: 600; color: var(--pv-muted); }
+    .kpi .k { font-size: 13px; font-weight: 600; color: var(--pv-muted); }
     .kpi .v { font-size: 22px; font-weight: 800; color: var(--pv-ink); letter-spacing: -.02em; margin-top: .15rem; font-variant-numeric: tabular-nums; }
-    .kpi .v small { font-size: 13px; font-weight: 700; color: var(--pv-muted); margin-left: .15rem; }
-    .kpi .s { font-size: 11.5px; color: var(--pv-muted); margin-top: .1rem; }
+    .kpi .v small { font-size: 14px; font-weight: 700; color: var(--pv-muted); margin-left: .15rem; }
+    .kpi .s { font-size: 12.5px; color: var(--pv-muted); margin-top: .1rem; }
     .qa { display: flex; align-items: center; gap: .8rem; padding: .85rem 1rem; border-radius: 12px; border: 1px solid var(--pv-line); background: var(--pv-surface); text-align: left; transition: border-color .15s, box-shadow .15s, transform .15s; width: 100%; }
     .qa:hover { border-color: var(--pv-brand); box-shadow: var(--pv-shadow-lg); }
     .qa .qa-ico { width: 38px; height: 38px; border-radius: 10px; background: var(--pv-brand-soft); color: var(--pv-brand); display: flex; align-items: center; justify-content: center; flex: none; }
     .qa .qa-ico svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-    .qa .t { font-size: 13.5px; font-weight: 700; color: var(--pv-ink); }
-    .qa .d { font-size: 11.5px; color: var(--pv-muted); margin-top: .05rem; }
+    .qa .t { font-size: 14.5px; font-weight: 700; color: var(--pv-ink); }
+    .qa .d { font-size: 12.5px; color: var(--pv-muted); margin-top: .05rem; }
     .ov-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem .85rem; border-radius: 10px; border: 1px solid var(--pv-line); background: var(--pv-surface); width: 100%; text-align: left; transition: border-color .15s, background .15s; }
     .ov-row:hover { border-color: var(--pv-brand); }
     .ov-row.is-active { border-color: var(--pv-brand); background: var(--pv-brand-soft); }
-    .ov-row .t { font-size: 13.5px; font-weight: 700; color: var(--pv-ink); }
-    .ov-row .d { font-size: 11.5px; color: var(--pv-muted); }
-    .ov-tag { font-size: 11px; font-weight: 700; padding: .15rem .5rem; border-radius: 999px; background: var(--pv-brand-soft); color: var(--pv-brand); white-space: nowrap; }
-    .pv-empty { border: 1px dashed var(--pv-line-strong); border-radius: 12px; padding: 1.25rem; text-align: center; font-size: 12.5px; color: var(--pv-muted); }
+    .ov-row .t { font-size: 14.5px; font-weight: 700; color: var(--pv-ink); }
+    .ov-row .d { font-size: 12.5px; color: var(--pv-muted); }
+    .ov-tag { font-size: 12px; font-weight: 700; padding: .15rem .5rem; border-radius: 999px; background: var(--pv-brand-soft); color: var(--pv-brand); white-space: nowrap; }
+    .pv-empty { border: 1px dashed var(--pv-line-strong); border-radius: 12px; padding: 1.25rem; text-align: center; font-size: 13.5px; color: var(--pv-muted); }
 
     /* ---------- v9.0.0: очередь сообщений, вкладки карточки, бейджи, список, мастер ---------- */
     .pv-toast-stack { position: fixed; right: 16px; top: 74px; bottom: auto; z-index: 9500; display: flex; flex-direction: column; gap: 8px; width: min(440px, calc(100vw - 32px)); pointer-events: none; }
-    .pv-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--pv-surface); color: var(--pv-ink); border: 1px solid var(--pv-line); box-shadow: var(--pv-shadow-lg); font-size: 12.5px; line-height: 1.45; }
+    .pv-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--pv-surface); color: var(--pv-ink); border: 1px solid var(--pv-line); box-shadow: var(--pv-shadow-lg); font-size: 13.5px; line-height: 1.45; }
     .pv-toast.is-error { border-color: var(--pv-danger-line); background: var(--pv-danger-soft); }
     .pv-toast-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     .pv-toast-close { flex: none; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--pv-muted); font-size: 16px; line-height: 1; cursor: pointer; }
     .pv9-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--pv-line); margin: 12px 0 14px; flex-wrap: wrap; }
-    .pv9-tab { padding: 8px 12px; border: 0; background: none; color: var(--pv-muted); font-size: 13px; font-weight: 700; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+    .pv9-tab { padding: 8px 12px; border: 0; background: none; color: var(--pv-muted); font-size: 14px; font-weight: 700; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
     .pv9-tab.is-active { color: var(--pv-ink); border-bottom-color: var(--pv-brand); }
     .pv9-tab:disabled { opacity: .5; cursor: default; }
     .card-panel { min-height: 360px; }
-    .pv9-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--pv-line); font-size: 11.5px; font-weight: 700; white-space: nowrap; background: var(--pv-surface-2); color: var(--pv-ink-2); }
+    .pv9-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--pv-line); font-size: 12.5px; font-weight: 700; white-space: nowrap; background: var(--pv-surface-2); color: var(--pv-ink-2); }
     .pv9-badge.is-ok { background: var(--pv-ok-soft); border-color: var(--pv-ok-line); color: var(--pv-success-ink); }
     .pv9-badge.is-warn { background: var(--pv-warn-soft); border-color: var(--pv-warn-line); color: var(--pv-warn-ink); }
     .pv9-badge.is-bad { background: var(--pv-danger-soft); border-color: var(--pv-danger-line); color: var(--pv-danger); }
@@ -474,16 +486,16 @@
     .pv9-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding: 12px 0 4px; border-top: 1px solid var(--pv-line); background: var(--pv-surface); }
     .pv9-grow { flex: 1; }
     .pv9-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-    .pv9-label { font-size: 12px; font-weight: 700; color: var(--pv-ink-2); }
+    .pv9-label { font-size: 13px; font-weight: 700; color: var(--pv-ink-2); }
     .pv9-label b { color: var(--pv-brand); }
-    .pv9-hint { font-size: 11.5px; color: var(--pv-muted); }
-    .pv9-err { font-size: 11.5px; font-weight: 700; color: var(--pv-danger); }
+    .pv9-hint { font-size: 12.5px; color: var(--pv-muted); }
+    .pv9-err { font-size: 12.5px; font-weight: 700; color: var(--pv-danger); }
     .pv9-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--pv-line); }
     .pv9-row > div { flex: 1; min-width: 0; }
-    .pv9-row b { font-size: 13px; color: var(--pv-ink); }
-    .pv9-row small { display: block; font-size: 11.5px; color: var(--pv-muted); }
+    .pv9-row b { font-size: 14px; color: var(--pv-ink); }
+    .pv9-row small { display: block; font-size: 12.5px; color: var(--pv-muted); }
     .pv9-steps { display: flex; gap: 6px; margin: 16px 0; }
-    .pv9-step { flex: 1; display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-radius: 11px; border: 1px solid var(--pv-line); background: var(--pv-surface); color: var(--pv-muted); font-size: 12.5px; font-weight: 700; min-width: 0; }
+    .pv9-step { flex: 1; display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-radius: 11px; border: 1px solid var(--pv-line); background: var(--pv-surface); color: var(--pv-muted); font-size: 13.5px; font-weight: 700; min-width: 0; }
     .pv9-step em { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--pv-line-strong); display: flex; align-items: center; justify-content: center; font: 800 12px/1 system-ui, sans-serif; font-style: normal; }
     .pv9-step.is-current { border-color: var(--pv-brand); color: var(--pv-ink); background: var(--pv-brand-soft); }
     .pv9-step.is-current em { border-color: var(--pv-brand); background: var(--pv-brand); color: #fff; }
@@ -493,8 +505,8 @@
     .pv9-item:hover { border-color: var(--pv-line-strong); }
     .pv9-item.is-active { border-color: var(--pv-brand); box-shadow: 0 0 0 3px var(--pv-brand-soft-line); }
     .pv9-item > div { flex: 1; min-width: 0; }
-    .pv9-item b { display: block; font-size: 13px; color: var(--pv-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .pv9-item small { display: block; font-size: 11.5px; color: var(--pv-muted); }
+    .pv9-item b { display: block; font-size: 14px; color: var(--pv-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pv9-item small { display: block; font-size: 12.5px; color: var(--pv-muted); }
     .pv9-item .pv9-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
     .pv9-list { display: flex; flex-direction: column; gap: 8px; }
     .pv9-banner { position: fixed; left: 50%; transform: translateX(-50%); top: 64px; z-index: 9400; max-width: min(760px, calc(100vw - 32px)); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; font: 600 13px/1.45 system-ui, sans-serif; box-shadow: var(--pv-shadow-lg); }
@@ -517,8 +529,8 @@
     .pv-x svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; }
     .pv-table thead { background: var(--pv-surface-2) !important; }
 
-    .btn-xs { padding: .22rem .55rem; font-size: 11px; border-radius: 7px; gap: .25rem; }
-    .pv-pill { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid; cursor: pointer; white-space: nowrap; }
+    .btn-xs { padding: .22rem .55rem; font-size: 12px; border-radius: 7px; gap: .25rem; }
+    .pv-pill { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid; cursor: pointer; white-space: nowrap; }
     .pv-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
     .pv-pill-ok { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
     .pv-pill-off { background: var(--pv-danger-soft); color: var(--pv-danger); border-color: var(--pv-danger-line); }
@@ -540,7 +552,7 @@
     .pv-a4-scroll .a4-exact-page { flex: none; }
     /* ---------- v8.1.0: браузер документов ---------- */
     .dt-tree { display: flex; flex-direction: column; gap: 1px; }
-    .dt-node { display: flex; align-items: center; gap: .4rem; width: 100%; text-align: left; padding: .42rem .6rem; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--pv-ink-2); transition: background .12s; }
+    .dt-node { display: flex; align-items: center; gap: .4rem; width: 100%; text-align: left; padding: .42rem .6rem; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--pv-ink-2); transition: background .12s; }
     .dt-node:hover { background: var(--pv-surface-2); }
     .dt-node.is-active { background: var(--pv-brand-soft); color: var(--pv-brand); }
     .dt-node.is-empty { color: var(--pv-muted); font-weight: 500; }
@@ -550,9 +562,9 @@
     .dt-chev svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.4; transition: transform .15s; }
     .dt-chev.is-open svg { transform: rotate(90deg); }
     .dt-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .dt-count { font-size: 11px; font-weight: 700; padding: .05rem .45rem; border-radius: 999px; background: var(--pv-surface-2); color: var(--pv-muted); border: 1px solid var(--pv-line); }
+    .dt-count { font-size: 12px; font-weight: 700; padding: .05rem .45rem; border-radius: 999px; background: var(--pv-surface-2); color: var(--pv-muted); border: 1px solid var(--pv-line); }
     .dt-sep { height: 1px; background: var(--pv-line); margin: .4rem .3rem; }
-    .dt-crumb { font-size: 15px; font-weight: 800; color: var(--pv-ink); }
+    .dt-crumb { font-size: 16px; font-weight: 800; color: var(--pv-ink); }
     .dt-crumb-sep { color: var(--pv-muted); font-weight: 600; margin: 0 .15rem; }
     .dt-drop { transition: border-color .15s, background .15s, box-shadow .15s; }
     .dt-drop.is-drag { border: 2px dashed var(--pv-brand) !important; background: var(--pv-brand-soft) !important; box-shadow: 0 0 0 4px rgba(0, 82, 204, .08) !important; }
@@ -562,32 +574,32 @@
     .dt-file-ico svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .dt-pdf { background: #FEF2F2; color: #DC2626; } .dt-sheet { background: #ECFDF5; color: #059669; } .dt-img { background: #F5F3FF; color: #7C3AED; } .dt-doc { background: var(--pv-brand-soft); color: var(--pv-brand); }
     html.dark .dt-pdf { background: rgba(220, 38, 38, .14); } html.dark .dt-sheet { background: rgba(5, 150, 105, .14); } html.dark .dt-img { background: rgba(124, 58, 237, .16); }
-    .dt-name { display: block; max-width: 100%; text-align: left; font-size: 13.5px; font-weight: 700; color: var(--pv-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dt-name { display: block; max-width: 100%; text-align: left; font-size: 14.5px; font-weight: 700; color: var(--pv-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dt-name:hover { color: var(--pv-brand); text-decoration: underline; }
-    .dt-meta { font-size: 11.5px; color: var(--pv-muted); margin-top: .1rem; }
-    .dt-why { font-size: 11px; color: var(--pv-muted); margin-top: .35rem; }
-    .dt-chip { font-size: 11px; font-weight: 700; padding: .12rem .5rem; border-radius: 999px; background: var(--pv-brand-soft); color: var(--pv-brand); white-space: nowrap; }
+    .dt-meta { font-size: 12.5px; color: var(--pv-muted); margin-top: .1rem; }
+    .dt-why { font-size: 12px; color: var(--pv-muted); margin-top: .35rem; }
+    .dt-chip { font-size: 12px; font-weight: 700; padding: .12rem .5rem; border-radius: 999px; background: var(--pv-brand-soft); color: var(--pv-brand); white-space: nowrap; }
     .dt-chip-muted { background: var(--pv-surface-2); color: var(--pv-muted); border: 1px solid var(--pv-line); }
     .dt-chip-ok { background: #ECFDF5; color: #047857; } .dt-chip-warn { background: #FEF3C7; color: #92400E; } .dt-chip-bad { background: var(--pv-danger-soft); color: var(--pv-danger); }
     html.dark .dt-chip-ok { background: rgba(16, 185, 129, .14); color: #6EE7B7; } html.dark .dt-chip-warn, html.dark .dt-node.is-warn .dt-count { background: rgba(245, 158, 11, .16); color: #FCD34D; }
     .dt-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; max-width: 260px; }
     @media (max-width: 640px) { .dt-file { flex-wrap: wrap; } .dt-actions { max-width: none; width: 100%; justify-content: flex-start; } }
-    .dt-rep { display: flex; flex-direction: column; gap: .15rem; padding: .6rem .8rem; border-radius: 10px; border: 1px solid var(--pv-line); font-size: 12.5px; color: var(--pv-ink-2); }
-    .dt-rep b { color: var(--pv-ink); font-size: 13px; word-break: break-all; }
+    .dt-rep { display: flex; flex-direction: column; gap: .15rem; padding: .6rem .8rem; border-radius: 10px; border: 1px solid var(--pv-line); font-size: 13.5px; color: var(--pv-ink-2); }
+    .dt-rep b { color: var(--pv-ink); font-size: 14px; word-break: break-all; }
     .dt-rep.is-ok { box-shadow: inset 3px 0 0 var(--pv-success); } .dt-rep.is-warn { box-shadow: inset 3px 0 0 #F59E0B; } .dt-rep.is-bad { box-shadow: inset 3px 0 0 var(--pv-danger); }
     .dt-rep-note { color: #92400E; font-weight: 600; } html.dark .dt-rep-note { color: #FCD34D; }
     .dt-rep .btn { align-self: flex-start; }
-    .dt-table { border-collapse: collapse; font-size: 12px; }
+    .dt-table { border-collapse: collapse; font-size: 13px; }
     .dt-table td { border: 1px solid var(--pv-line); padding: .3rem .5rem; white-space: nowrap; color: var(--pv-ink); }
     .dt-table tr:first-child td { background: var(--pv-surface-2); font-weight: 700; }
     .dt-pre { white-space: pre-wrap; font: 13px/1.55 'Inter', sans-serif; color: var(--pv-ink); background: var(--pv-surface-2); border: 1px solid var(--pv-line); border-radius: 10px; padding: 1rem; }
 
-    .day-badge { display: inline-flex; align-items: center; gap: .2rem; margin-left: .35rem; padding: .08rem .4rem .08rem .3rem; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.35; vertical-align: 1px; background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+    .day-badge { display: inline-flex; align-items: center; gap: .2rem; margin-left: .35rem; padding: .08rem .4rem .08rem .3rem; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.35; vertical-align: 1px; background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
     .day-badge svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
     .day-badge-trip { background: #FEF3C7; color: #92400E; border-color: #FCD34D; }
     html.dark .day-badge { background: rgba(16, 185, 129, .14); color: #6EE7B7; border-color: rgba(16, 185, 129, .35); }
     html.dark .day-badge-trip { background: rgba(245, 158, 11, .16); color: #FCD34D; border-color: rgba(245, 158, 11, .4); }
-    .dt-check { display: inline-flex; align-items: center; gap: .55rem; cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--pv-ink-2); user-select: none; }
+    .dt-check { display: inline-flex; align-items: center; gap: .55rem; cursor: pointer; font-size: 13.5px; font-weight: 700; color: var(--pv-ink-2); user-select: none; }
     .dt-check input { width: 17px; height: 17px; accent-color: var(--pv-brand); cursor: pointer; flex: none; }
     .dt-check-row { align-self: center; padding: .2rem; }
     .dt-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem .9rem; border-radius: 12px; border: 1px dashed var(--pv-line-strong); }
@@ -648,6 +660,9 @@
         if (theme === 'dark') root.classList.add('dark'); else root.classList.remove('dark');
       } catch (e) {}
     })();
+    // v9.0.0: читаемость — самый мелкий обычный текст страницы (text-xs: подписи, таблицы) на 1 px крупнее,
+    // высота строки прежняя, чтобы таблицы не стали длиннее
+    try { if (window.tailwind) tailwind.config = { theme: { extend: { fontSize: { xs: ['13px', { lineHeight: '1rem' }] } } } }; } catch (e) {}
   </script>
 </head>
 <body class="min-h-screen flex flex-col lg:pl-64">
@@ -692,7 +707,7 @@
             <input type="password" id="setupAdminPassConfirm" value="" placeholder="Повторите пароль" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
         </div>
-        <p class="text-[11px] text-slate-500">Пароль: не короче 8 символов, не совпадает с логином, не «12345678» и не «qwerty…». После сохранения программа покажет <b>код восстановления</b> — запишите его: он нужен, если пароль забудется.</p>
+        <p class="text-[12px] text-slate-500">Пароль: не короче 8 символов, не совпадает с логином, не «12345678» и не «qwerty…». После сохранения программа покажет <b>код восстановления</b> — запишите его: он нужен, если пароль забудется.</p>
         <div id="setupErrorMsg" class="hidden text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3 font-semibold text-xs"></div>
       </div>
 
@@ -750,7 +765,7 @@
           <div><label class="block font-bold text-slate-700 mb-1">Новый пароль:</label><input type="password" id="fgNew" autocomplete="new-password" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono" /></div>
           <div><label class="block font-bold text-slate-700 mb-1">Ещё раз:</label><input type="password" id="fgNew2" autocomplete="new-password" onkeydown="if(event.key==='Enter') forgotReset()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono" /></div>
         </div>
-        <p class="text-[11px] text-slate-500">Пароль: не короче 8 символов, не совпадает с логином, не «12345678» и не «qwerty…».</p>
+        <p class="text-[12px] text-slate-500">Пароль: не короче 8 символов, не совпадает с логином, не «12345678» и не «qwerty…».</p>
         <div id="fgMsg" class="hidden"></div>
         <div class="pt-3 border-t border-slate-200 flex items-center justify-between gap-3">
           <button type="button" onclick="toggleForgot(false)" class="btn btn-secondary">← Ко входу</button>
@@ -812,11 +827,11 @@
         <h1 id="topbarTitle">Обзор</h1>
       </div>
       <div class="tb-context" id="topbarContext">
-        <label class="tb-field" title="Водитель и автомобиль, с которыми вы работаете">
+        <label class="tb-field tb-field--profile" title="Водитель и автомобиль, с которыми вы работаете">
           <span>Водитель</span>
           <select id="headerProfileSelect" onchange="onProfileSelectChange(this.value)"></select>
         </label>
-        <label class="tb-field" title="Расчётный период (месяц)">
+        <label class="tb-field tb-field--month" title="Расчётный период (месяц)">
           <span>Период</span>
           <select id="selectMonth" onchange="onMonthChange()"></select>
         </label>
@@ -843,7 +858,7 @@
   <!-- ========================================================================================= -->
   <!-- ИНТЕРФЕЙС 1: АДМИНИСТРАТИВНЫЙ ИНТЕРФЕЙС (ПОЛНЫЕ ПРАВА И ВСЕ НАСТРОЙКИ)                    -->
   <!-- ========================================================================================= -->
-  <main id="adminInterface" class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
+  <main id="adminInterface" class="flex-1 max-w-[140rem] w-full mx-auto px-4 py-5 space-y-5">
 
     <!-- ==================== ОБЗОР (v8 Шаг 3) ====================
          Сводка выбранного водителя (профиля) и периода, быстрые действия, список периодов и профилей.
@@ -852,7 +867,7 @@
       <div class="ov-hero">
         <div class="relative z-[1] flex flex-wrap items-start justify-between gap-4">
           <div class="min-w-0">
-            <div class="text-[11px] font-bold uppercase tracking-[.12em] text-[#7E8DA5]">Автомобиль и водитель</div>
+            <div class="text-[12px] font-bold uppercase tracking-[.12em] text-[#7E8DA5]">Автомобиль и водитель</div>
             <div class="ov-car mt-1.5" id="ovCarModel">—</div>
             <div class="flex flex-wrap items-center gap-2 mt-3">
               <span class="ov-plate" id="ovCarPlate">—</span>
@@ -1273,23 +1288,23 @@
             <!-- Показатели дня -->
             <div class="day-stats grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
               <div>
-                <span class="text-slate-500 block text-[11px]">Остаток выезд:</span>
+                <span class="text-slate-500 block text-[12px]">Остаток выезд:</span>
                 <b id="dayStatStartTank" class="text-slate-900">13.05 л</b>
               </div>
               <div>
-                <span class="text-slate-500 block text-[11px]">До / После АЗС:</span>
+                <span class="text-slate-500 block text-[12px]">До / После АЗС:</span>
                 <b id="dayStatBeforeAfterAzs" class="text-emerald-700">Без заправки</b>
               </div>
               <div>
-                <span class="text-slate-500 block text-[11px]">Пробег (город):</span>
+                <span class="text-slate-500 block text-[12px]">Пробег (город):</span>
                 <b id="dayStatKm" class="text-slate-900">82 км (6 км)</b>
               </div>
               <div>
-                <span class="text-slate-500 block text-[11px]">Расход за день:</span>
+                <span class="text-slate-500 block text-[12px]">Расход за день:</span>
                 <b id="dayStatBurned" class="text-slate-900">13.93 л</b>
               </div>
               <div>
-                <span class="text-slate-500 block text-[11px]">Остаток возврат:</span>
+                <span class="text-slate-500 block text-[12px]">Остаток возврат:</span>
                 <b id="dayStatEndTank" class="text-blue-700">29.12 л</b>
               </div>
             </div>
@@ -1539,11 +1554,11 @@
               </div>
               <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between">
                 <div>
-                  <div class="text-[11px] text-blue-700 font-medium">Расчетное расстояние:</div>
+                  <div class="text-[12px] text-blue-700 font-medium">Расчетное расстояние:</div>
                   <div class="text-xl font-extrabold text-blue-900 mt-0.5" id="calcResultKm">10 км</div>
                 </div>
                 <div class="text-right">
-                  <div class="text-[11px] text-blue-700 font-medium">Время в пути (шаг 15 мин):</div>
+                  <div class="text-[12px] text-blue-700 font-medium">Время в пути (шаг 15 мин):</div>
                   <div class="text-xl font-extrabold text-blue-900 mt-0.5" id="calcResultMin">15 мин</div>
                 </div>
               </div>
@@ -1801,7 +1816,7 @@
               <div class="flex items-center justify-between gap-2">
                 <div class="text-[10.5px] font-extrabold uppercase tracking-[.12em] text-slate-500">Автомобиль</div>
               </div>
-              <div class="flex flex-wrap items-center gap-3"><span id="carPlateVisual"></span><div><div class="font-extrabold text-sm" id="carModelVisual">—</div><div class="text-[11px] text-slate-500" id="carStsVisual">СТС не указано</div></div></div>
+              <div class="flex flex-wrap items-center gap-3"><span id="carPlateVisual"></span><div><div class="font-extrabold text-sm" id="carModelVisual">—</div><div class="text-[12px] text-slate-500" id="carStsVisual">СТС не указано</div></div></div>
               <div class="flex flex-wrap gap-2" id="carChips"></div>
             </div>
           </div>
@@ -2010,7 +2025,7 @@
           <span class="px-2.5 py-1 rounded bg-blue-500/20 text-blue-300 border border-blue-400/30 text-xs font-extrabold">ФОРМА № 3 (ОКУД 0345001)</span>
           <div>
             <h3 class="text-sm font-extrabold leading-tight" id="prevModalDayTitle">Предпросмотр путевого листа А4 (100% соответствие печати)</h3>
-            <p class="text-[11px] text-slate-400">Каждый день включает Лицевую сторону (Шапку) и Оборотную сторону (Маршруты) на полный лист А4</p>
+            <p class="text-[12px] text-slate-400">Каждый день включает Лицевую сторону (Шапку) и Оборотную сторону (Маршруты) на полный лист А4</p>
           </div>
         </div>
 
@@ -4773,6 +4788,9 @@
               `<option value="${p.id}" ${p.id === prof.id ? 'selected' : ''}>${p.driverFull || 'Водитель'} • ${p.carModel || 'Авто'} (${p.carPlate || '—'})</option>`
             ).join('')
           : '<option value="">— Профили водителей не созданы —</option>';
+        // v9.0.0: если запись в окне обрезана многоточием — полный текст виден при наведении
+        const profOpt = selProf.selectedOptions && selProf.selectedOptions[0];
+        selProf.title = profOpt ? ('Водитель и автомобиль, с которыми вы работаете: ' + profOpt.textContent) : '';
       }
 
       document.getElementById('hdrCarInfo').textContent = (prof.carModel || prof.carPlate) ? `${prof.carModel || '—'} (${prof.carPlate || '—'})` : 'Автомобиль не задан';
@@ -5250,7 +5268,7 @@
                 <span class="line-through">${d.date_ru}</span>
                 <span class="text-[10px] ml-1">(${d.weekday})</span>
               </td>
-              <td colspan="3" class="py-2 px-2 text-center text-[11px] italic text-slate-500">
+              <td colspan="3" class="py-2 px-2 text-center text-[12px] italic text-slate-500">
                 ПЛ отключен (выезд не осуществлялся)
               </td>
               <td class="py-2 px-2.5 text-right">
@@ -5354,11 +5372,17 @@
       if (legsCountInp) legsCountInp.value = d.legs.length;
 
       const activeAddrs = state.locations.filter(l => l.active).map(l => l.addr);
+      // v9.0.0: адрес строки может отсутствовать в реестре (база организации, точка из старой базы). Без своего пункта
+      // список показывал бы первый адрес реестра: на экране маршрут начинался с чужой базы, а в печати был свой адрес
+      const legAddrOpts = (cur) => {
+        const list = (cur && !activeAddrs.includes(cur)) ? [cur, ...activeAddrs] : activeAddrs;
+        return list.map(a => `<option value="${htmlEsc(a)}" ${a === cur ? 'selected' : ''}>${htmlEsc(a)}</option>`).join('');
+      };
 
       const tbody = document.getElementById('routeLegsTableBody');
       tbody.innerHTML = d.legs.map((leg, lIdx) => {
-        const fromOpts = activeAddrs.map(a => `<option value="${a.replace(/"/g, '&quot;')}" ${a === leg.from ? 'selected' : ''}>${a}</option>`).join('');
-        const toOpts = activeAddrs.map(a => `<option value="${a.replace(/"/g, '&quot;')}" ${a === leg.to ? 'selected' : ''}>${a}</option>`).join('');
+        const fromOpts = legAddrOpts(leg.from);
+        const toOpts = legAddrOpts(leg.to);
         return `
           <tr class="hover:bg-slate-50">
             <td class="py-2 px-2 border-r border-slate-200 text-center font-bold text-slate-500">${lIdx + 1}${leg.is_azs ? ' ⛽' : ''}</td>
@@ -8640,9 +8664,9 @@
             <div class="p-3.5 bg-white text-slate-900 flex-1 flex flex-col justify-between border-t border-slate-200">
               <div>
                 <div class="font-extrabold text-xs text-slate-900">${f.name}</div>
-                <p class="text-[11px] text-slate-500 mt-0.5">${f.desc}</p>
+                <p class="text-[12px] text-slate-500 mt-0.5">${f.desc}</p>
               </div>
-              <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100 text-[11px]">
+              <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100 text-[12px]">
                 <span class="text-emerald-700 font-bold">Объектов: ${countActive}</span>
                 <span class="text-amber-700 font-extrabold">АЗС Роснефть: ${countAzs}</span>
               </div>
@@ -8891,7 +8915,7 @@
               </button>
             </td>
             <td class="py-2.5 px-2 text-center">
-              ${!isSelf && state.users.length > 1 ? `<button type="button" onclick="deleteUserRow(${idx})" class="btn btn-danger btn-xs">Удалить</button>` : '<span class="text-slate-400 text-[11px] font-semibold">Текущий</span>'}
+              ${!isSelf && state.users.length > 1 ? `<button type="button" onclick="deleteUserRow(${idx})" class="btn btn-danger btn-xs">Удалить</button>` : '<span class="text-slate-400 text-[12px] font-semibold">Текущий</span>'}
             </td>
           </tr>
         `;
@@ -10825,7 +10849,7 @@
           <input type="date" data-cat="${vuEsc(c)}" data-k="from" value="${vuEsc(d.from || '')}" title="10. С какого числа" class="vu-in" oninput="vuLivePreview()" />
           <input type="date" data-cat="${vuEsc(c)}" data-k="until" value="${vuEsc(d.until || '')}" title="11. По какое число" class="vu-in" oninput="vuLivePreview()" />
           <input type="text" data-cat="${vuEsc(c)}" data-k="restr" value="${vuEsc(d.restr || '')}" placeholder="12." title="12. Ограничения (AT, AS, MS…)" class="vu-in" oninput="vuLivePreview()" /></div>`;
-      }).join('') : '<div class="text-[11px] text-slate-500">Впишите категории (поле 9) — появятся строки для дат по каждой.</div>';
+      }).join('') : '<div class="text-[12px] text-slate-500">Впишите категории (поле 9) — появятся строки для дат по каждой.</div>';
     }
     function vuFillForm(p) {
       VU_FORM.forEach(([id, key]) => { const el = document.getElementById(id); if (el) el.value = (p && p[key]) || ''; });
