@@ -1439,13 +1439,20 @@ def extract_receipts_from_rows(rows: list, sheet_name: str, azs_locs: list, defa
 def parse_fuel_upload(payload: dict = Body(...)):
     filename = str(payload.get("filename") or "upload.xlsx").strip()
     b64 = str(payload.get("contentBase64") or "").strip()
-    default_year = int(payload.get("defaultYear") or 2026)
-    default_month = int(payload.get("defaultMonth") or 9)
+    try:
+        default_year = int(payload.get("defaultYear") or 2026)
+        default_month = int(payload.get("defaultMonth") or 9)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Год и месяц ведомости должны быть числами")
 
     if not b64:
         raise HTTPException(status_code=400, detail="Пустой файл")
 
-    raw_bytes = base64.b64decode(b64)
+    # v9.0.0: файл в повреждённой кодировке — объяснение, а не сбой сервера (как при загрузке документов)
+    try:
+        raw_bytes = base64.b64decode(b64)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Некорректное содержимое файла")
     st = load_valid_state()
     azs_locs = [l for l in st.get("locations", []) if l.get("zone") == "AZS"]
 
