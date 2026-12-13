@@ -75,6 +75,32 @@ def _save_corrupt_copy():
 _REMOVED_NOTICE = {}   # v9.0.0: что ушло из базы при переходе с прежних версий — скажем после входа
 
 
+def _fix_form_hyphens(st: dict):
+    """v9.0.0: в бланке формы № 3 были неверные переносы («пользо-вавшегося автомо-билем»,
+    «по поряд-ку»). Правим схему и в базах, созданных прежними версиями, — иначе их бланк
+    так и печатал бы старые переносы."""
+    xs = st.get("xls_schema")
+    if not isinstance(xs, dict):
+        return
+    for side in (xs.get("s1"), xs.get("s2")):
+        if not isinstance(side, dict):
+            continue
+        rows = side.get("rows")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            cells = row[1] if isinstance(row, (list, tuple)) and len(row) > 1 else None
+            if not isinstance(cells, list):
+                continue
+            for cell in cells:
+                if not (isinstance(cell, (list, tuple)) and len(cell) > 1 and isinstance(cell[1], str)):
+                    continue
+                fixed = cell[1].replace("пользо-вавшегося", "пользовав-шегося")\
+                    .replace("автомо-билем", "авто-мобилем").replace("по поряд-ку", "по по-ряд-ку")
+                if fixed != cell[1]:
+                    cell[1] = fixed
+
+
 def _drop_removed_features(st: dict) -> dict:
     """v9.0.0: в программе остались только администраторы, раздела «Штрафы» больше нет.
     Правит базу на месте: пользователи-водители и записи штрафов из базы прежних версий убираются
@@ -109,6 +135,7 @@ def _read_state_file(path):
     if isinstance(data, dict) and "profiles" in data:
         data.setdefault("_rev", 0)   # v9.0.0: номер версии базы — всегда на месте
         _drop_removed_features(data)   # v9.0.0: только администраторы, без штрафов (правит на месте)
+        _fix_form_hyphens(data)       # v9.0.0: верные переносы в бланке — и в базах прежних версий
         return data
     return None
 
