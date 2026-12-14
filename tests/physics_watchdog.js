@@ -68,12 +68,18 @@ state.profiles = [prof];
 sandbox.enforceStrictFuelPhysics(prof, per);
 sandbox.fitRefuelWindows(prof, per);
 const cap = 60, minRes = 8, eps = 0.05;
+// v9.1.1: когда топлива на месяц не хватает, день получает минимальный выезд (не длиннее 6 км) и может
+// опустить остаток ниже резерва — но только такой день; обычный день остаток ниже резерва не опускает,
+// и в минус бак не уходит никогда (решение владельца от 14.12.2026: «делить что есть»)
+const MIN_TRIP_KM_MAX = 6;
+const dippedOk = km => Number(km) <= MIN_TRIP_KM_MAX;
+const inTankOk = v => v >= -eps && v <= cap + eps;
 let bad = 0;
 for (let i = 0; i < days.length; i++) {
   const d = days[i];
   const st = Number(d.start_tank), en = Number(d.end_tank);
-  if (!(en >= minRes - eps && en <= cap + eps)) { bad++; console.log('INVARIANT-END', i + 1, st, en); }
-  if (!(st >= minRes - eps && st <= cap + eps)) { bad++; console.log('INVARIANT-START', i + 1, st, en); }
+  if (!(en >= minRes - eps && en <= cap + eps) && !(en < minRes - eps && inTankOk(en) && dippedOk(d.km))) { bad++; console.log('INVARIANT-END', i + 1, st, en); }
+  if (!(st >= minRes - eps && st <= cap + eps) && !(st < minRes - eps && inTankOk(st) && i > 0 && dippedOk(days[i - 1].km))) { bad++; console.log('INVARIANT-START', i + 1, st, en); }
   if (i > 0 && Math.abs(st - Number(days[i - 1].end_tank)) > eps) { bad++; console.log('INVARIANT-CHAIN', i + 1, st, Number(days[i - 1].end_tank)); }
 }
 console.log(bad === 0 ? 'PHYSICS-WATCHDOG-OK' : 'PHYSICS-WATCHDOG-FAIL bad=' + bad);
@@ -91,8 +97,9 @@ function chainProblems(days, minRes, cap) {
   let n = 0;
   for (let i = 0; i < days.length; i++) {
     const d = days[i], st = Number(d.start_tank), en = Number(d.end_tank);
-    if (!(en >= minRes - eps && en <= cap + eps)) n++;
-    if (!(st >= minRes - eps && st <= cap + eps)) n++;
+    // ниже резерва — только минимальный выезд (v9.1.1), см. MIN_TRIP_KM_MAX выше
+    if (!(en >= minRes - eps && en <= cap + eps) && !(en >= -eps && en < minRes - eps && dippedOk(d.km))) n++;
+    if (!(st >= minRes - eps && st <= cap + eps) && !(st >= -eps && st < minRes - eps && i > 0 && dippedOk(days[i - 1].km))) n++;
     if (i > 0 && Math.abs(st - Number(days[i - 1].end_tank)) > eps) n++;
     if (d.excluded) continue;
     const legKm = (d.legs || []).reduce((a, l) => a + (parseInt(l.km, 10) || 0), 0);
@@ -283,6 +290,66 @@ try {
   const t0 = Date.now();
   for (let i = 0; i < 20000; i++) sb.calcPairKmAndDuration(all[i % all.length].addr, all[(i * 7 + 3) % all.length].addr);
   reg('V91-LOOKUP-FAST', Date.now() - t0 < 3000, Date.now() - t0);
+
+  // =====================================================================
+  // v9.1.1: правдоподобие строки маршрута и минимум дня (решение владельца от 14.12.2026)
+  // =====================================================================
+  const tolOf = nat => Math.max(1, Math.round(nat * 0.2));
+  const legOk = l => l.from === l.to || Math.abs(Number(l.km) - sb.calcPairKm(l.from, l.to)) <= tolOf(sb.calcPairKm(l.from, l.to));
+  // строка — в пределах ±20 % от расстояния между своими точками; сумма равна цели; точка не идёт подряд дважды
+  let legsOk911 = true, sumsOk911 = true, chainOk911 = true; const bad911 = [];
+  for (let k = 0; k < 34; k++) {
+    const target = 4 + k * 4;
+    const legs = sb.buildChainForTargetKm(baseAddr, target, workLocs);
+    const sum = legs.reduce((s, l) => s + Number(l.km), 0);
+    if (sum !== target) sumsOk911 = false;
+    if (!legs.every(legOk)) legsOk911 = false;
+    if (legs.length < 2 || legs[0].from !== baseAddr || legs[legs.length - 1].to !== baseAddr || legs.some((l, i) => l.from === l.to || (i > 0 && l.from !== legs[i - 1].to))) chainOk911 = false;
+    if (sum !== target || !legs.every(legOk)) bad911.push([target, sum, legs.map(l => l.km + '/' + sb.calcPairKm(l.from, l.to)).join(' ')]);
+  }
+  reg('V911-LEG-WITHIN-TOLERANCE', legsOk911, bad911.slice(0, 3));
+  reg('V911-BUILDER-HITS-TARGET', sumsOk911, bad911.slice(0, 3));
+  reg('V911-CHAIN-NO-REPEATS', chainOk911, bad911.slice(0, 3));
+  // ровно столько строк, сколько попросил пользователь; «не меньше» — строк добавляется, пока не хватит километража
+  const strictCases = [[2, 20], [2, 40], [3, 20], [3, 40], [3, 60], [5, 60], [5, 100], [7, 100], [7, 126]];
+  const strictBad = strictCases.filter(([c, T]) => { const l = sb.buildChainForTargetKm(baseAddr, T, workLocs, null, c, null, true); return l.length !== c || l.reduce((s, x) => s + Number(x.km), 0) !== T || !l.every(legOk); })
+    .map(([c, T]) => c + ' строк, ' + T + ' км: ' + sb.buildChainForTargetKm(baseAddr, T, workLocs, null, c, null, true).map(l => l.km).join('+'));
+  reg('V911-STRICT-COUNT', strictBad.length === 0, strictBad);
+  reg('V911-MIN-COUNT', [2, 3].every(c => sb.buildChainForTargetKm(baseAddr, 120, workLocs, null, c, null, false).length >= c), '');
+  // минимум дня: топлива на все дни хватает — день не короче 15 км; не хватает — делим что есть, но не короче 4 км
+  const a100 = sb.splitWindowKmVaried(5, 100), a50 = sb.splitWindowKmVaried(5, 50), a30 = sb.splitWindowKmVaried(22, 30);
+  reg('V911-MIN-DAY-15', a100.length === 5 && a100.every(x => x >= 15) && a100.reduce((s, x) => s + x, 0) === 100, a100);
+  reg('V911-SPLIT-WHAT-IS', a50.length === 5 && a50.every(x => x >= 4) && a50.reduce((s, x) => s + x, 0) === 50, a50);
+  // меньше 4 км в день не делится вовсе: каждому дню — минимальный выезд
+  reg('V911-SPLIT-FLOOR-4', a30.length === 22 && a30.every(x => x === 4), a30);
+  const mkProf = (id, cap, start) => Object.assign(sb.createNewEmptyProfileObj(), { id, driverShort: 'Тест', tankCap: cap, minReserve: 8, normSummer: 15, normWinter: 15,
+    baseAddress: baseAddr, depTimeDefault: '9-00', arrTimeDefault: '18-00', _start: start });
+  // топлива мало (на 22 дня — по 4 км): каждый день — короткий выезд к ближним точкам, строки в допуске, бак не в минусе
+  {
+    const prof = mkProf('p911s', 40, 8 + 22 * 4 * 0.15);
+    const key = sb.createCleanPeriodObject(prof, 2026, 9, prof._start);
+    const per = prof.periods[key];
+    const ds = per.days.filter(d => !d.excluded);
+    const shortLegs = ds.filter(d => !(d.legs || []).every(legOk)).slice(0, 3).map(d => d.date + ' ' + d.legs.map(l => l.km + '/' + sb.calcPairKm(l.from, l.to)).join(' '));
+    reg('V911-SCARCITY-LEGS-PLAUSIBLE', ds.length === 22 && shortLegs.length === 0, shortLegs);
+    reg('V911-SCARCITY-TANK-OK', ds.every(d => Number(d.km) >= 4 && Number(d.km) <= MIN_TRIP_KM_MAX && Number(d.end_tank) >= -0.011 && Number(d.end_tank) <= 40 &&
+      Math.abs(Number(d.km) * Number(d.eff_norm) / 100 - Number(d.burned)) < 0.011 && d.legs.reduce((s, l) => s + Number(l.km), 0) === Number(d.km)),
+      ds.map(d => d.km + '/' + Number(d.end_tank).toFixed(2)).join(' '));
+    // повторный пересчёт того же месяца ничего не дёргает
+    const snap = () => JSON.stringify(per.days.map(d => d.legs.map(l => [l.from, l.to, l.km])));
+    const before = snap();
+    sb.enforceStrictFuelPhysics(prof, per); sb.fitRefuelWindows(prof, per);
+    sb.enforceStrictFuelPhysics(prof, per); sb.fitRefuelWindows(prof, per);
+    reg('V911-RECALC-STABLE', before === snap(), '');
+  }
+  // топлива хватает: день не короче 15 км, строки в допуске
+  {
+    const prof = mkProf('p911n', 72, 65);
+    const key = sb.createCleanPeriodObject(prof, 2026, 10, prof._start);
+    const ds = prof.periods[key].days.filter(d => !d.excluded);
+    reg('V911-NORMAL-MIN-15', ds.length === 22 && ds.every(d => Number(d.km) >= 15 && (d.legs || []).every(legOk) && Number(d.end_tank) >= 8 - 0.011),
+      ds.map(d => d.km + '/' + Number(d.end_tank).toFixed(1)).join(' '));
+  }
 } catch (e) {
   bad++;
   console.log('REGRESSION-V91-HARNESS', e && e.message);
