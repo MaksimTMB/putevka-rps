@@ -10,9 +10,9 @@ import openpyxl
 from openpyxl.styles import Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-APP_VERSION = "v9.0.0"
+APP_VERSION = "v9.1.0"
 
-app = FastAPI(title="ПУТЁВКА v9.0.0 — Форма № 3 (ОКУД 0345001)")
+app = FastAPI(title="ПУТЁВКА v9.1.0 — Форма № 3 (ОКУД 0345001)")
 
 import sys
 if getattr(sys, "frozen", False):
@@ -936,6 +936,10 @@ def save_state(request: Request, payload: dict = Body(...)):
                       if isinstance(x, dict) and x.get("role") == "admin" and x.get("active") is not False and x.get("password")]
             if not admins:
                 raise HTTPException(status_code=400, detail="Нельзя отключить или удалить последнего администратора — база не перезаписана")
+        # v9.1.0: пометки «удалён» / «исключён» для адресов из базы программы — только списки строк
+        for _k in ("baseHidden", "baseInactive"):
+            _v = payload.get(_k)
+            payload[_k] = [x for x in _v if isinstance(x, str)] if isinstance(_v, list) else []
         payload["_rev"] = _next_rev(cur_rev)
         save_valid_state(payload)
     me = getattr(request.state, "user", {}) or {}
