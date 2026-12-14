@@ -10,9 +10,9 @@ import openpyxl
 from openpyxl.styles import Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-APP_VERSION = "v9.1.3"
+APP_VERSION = "v9.2.0"
 
-app = FastAPI(title="ПУТЁВКА v9.1.3 — Форма № 3 (ОКУД 0345001)")
+app = FastAPI(title="ПУТЁВКА v9.2.0 — Форма № 3 (ОКУД 0345001)")
 
 import sys
 if getattr(sys, "frozen", False):
@@ -1653,6 +1653,9 @@ VENDOR_FILES = {
     "pdf.worker-3.11.174.min.js": "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
 }
 ASSET_FILES = ["static/ocr/" + n for n in OCR_MODEL_FILES] + ["static/vendor/" + n for n in VENDOR_FILES] + ["static/vendor/NOTICE.txt"]
+# v9.2.0: шрифт и логотип комплекта — в этом же списке. Кнопка «Обновить» на 9.1.3 приносит только UPDATE_FILES,
+# поэтому после обновления новый сервер докачает их при первом запуске (установка «из файлов»; в exe они внутри).
+ASSET_FILES += ["static/vendor/fonts/inter-var-cyrillic.woff2", "static/vendor/fonts/inter-var-latin.woff2", "static/vendor/fonts/OFL-Inter.txt", "static/putevka_logo_light.png", "static/putevka_logo_dark.png"]
 
 
 @app.get("/vendor/{name}")
