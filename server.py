@@ -10,9 +10,9 @@ import openpyxl
 from openpyxl.styles import Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-APP_VERSION = "v9.1.2"
+APP_VERSION = "v9.1.3"
 
-app = FastAPI(title="ПУТЁВКА v9.1.2 — Форма № 3 (ОКУД 0345001)")
+app = FastAPI(title="ПУТЁВКА v9.1.3 — Форма № 3 (ОКУД 0345001)")
 
 import sys
 if getattr(sys, "frozen", False):
@@ -43,6 +43,7 @@ _DB_CORRUPT = False  # v9.0.0: рабочая база на диске не чи
 
 _CORRUPT_COPY = None  # v9.0.0: куда сохранена копия непрочитавшейся базы (None — сохранить не удалось)
 _CORRUPT_REPLACED = False  # v9.0.0: битый файл уже заменён новой базой — дальше .bak ведём как обычно
+_BAK_RESCUE_NAME = ""  # v9.1.3: имя спасённой запасной копии (пусто — её не было)
 
 
 def _rev_of(st) -> int:
@@ -57,6 +58,35 @@ def _next_rev(cur_rev) -> int:
     # (загрузка из копии, очистка, восстановление после порчи) — открытое окно со старой базой
     # получит отказ (409), а не перезапишет новую
     return max(_rev_of({"_rev": cur_rev}) + 1, int(time.time() * 1000))
+
+
+def _save_bak_rescue_copy():
+    """v9.1.3: рабочая база не читается — запасная копия (.bak, база перед последним сохранением) самое свежее, что
+    осталось. Второе сохранение новой базы перезаписало бы её. Один раз копируем .bak рядом, под именем с датой."""
+    global _BAK_RESCUE_NAME
+    src = DB_FILE + ".bak"
+    if _BAK_RESCUE_NAME:
+        return True
+    base = os.path.basename(src)
+    # перезапуск программы, пока битый файл ещё не заменён: не плодим копии — берём уже сделанную в этот раз
+    # (она новее самого битого файла; копия от прошлого случая старше и не подходит)
+    try:
+        fresh = os.path.getmtime(DB_FILE)
+        done = sorted(f for f in os.listdir(DATA_DIR) if f.startswith(base + "-rescue-") and os.path.getmtime(os.path.join(DATA_DIR, f)) >= fresh)
+    except Exception:
+        done = []
+    if done:
+        _BAK_RESCUE_NAME = done[-1]
+        return True
+    if not os.path.exists(src):
+        return False
+    dst = src + "-rescue-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    try:
+        shutil.copy2(src, dst)
+    except Exception:
+        return False
+    _BAK_RESCUE_NAME = os.path.basename(dst)
+    return True
 
 
 def _save_corrupt_copy():
@@ -165,6 +195,7 @@ def load_valid_state():
                 # v9.0.0: битый файл не подменяется пустым молча — сохраняем его рядом и показываем предупреждение
                 _DB_CORRUPT = True
                 _save_corrupt_copy()
+                _save_bak_rescue_copy()   # v9.1.3: и запасную копию — пока её не перезаписали
         if os.path.exists(INIT_FILE) and os.path.getsize(INIT_FILE) > 50:
             try:
                 data = _read_state_file(INIT_FILE)
@@ -659,6 +690,7 @@ def get_version():
         "has_saved_db": os.path.exists(DB_FILE),
         "adminSetupCompleted": bool(st.get("adminSetupCompleted", False)),
         "dbCorrupt": _DB_CORRUPT,
+        "bakRescue": _BAK_RESCUE_NAME,   # v9.1.3: спасённая запасная копия базы — окно предложит восстановить из неё
     }
 
 
@@ -2423,6 +2455,10 @@ def documents_upload(payload: dict = Body(...)):
     ext = os.path.splitext(safe_name)[1].lower() or ".bin"
     doc_id = "doc_" + datetime.datetime.now().strftime("%Y%m%d%H%M%S") + "_" + str(int(time.time() * 1000) % 10000)
     stored_name = doc_id + ext
+    # v9.1.3: два запроса в одну миллисекунду получали одно имя — второй файл перезаписывал первый
+    while os.path.exists(os.path.join(DOCS_DIR, stored_name)):
+        doc_id += "r"
+        stored_name = doc_id + ext
     path = os.path.join(DOCS_DIR, stored_name)
     try:
         os.makedirs(DOCS_DIR, exist_ok=True)
@@ -3358,6 +3394,58 @@ def _safe_member(name: str) -> bool:
     return ".." not in parts and all(p not in ("", ".") for p in parts[:-1])
 
 
+@app.post("/api/backup/restore-bak")
+def backup_restore_bak(request: Request):
+    """v9.1.3: вернуть базу из запасной копии, когда рабочая не читается («База программы не читается» в окне).
+    Берётся спасённая при порче копия (putevka_db.json.bak-rescue-<дата>), а если её нет — текущий .bak.
+    Копия должна быть целой базей с администратором, иначе 409 и база не трогается."""
+    global _CORRUPT_REPLACED, _DB_CORRUPT
+    try:
+        pw = base64.b64decode(request.headers.get("x-confirm-password-b64") or "").decode("utf-8")
+    except Exception:
+        pw = ""
+    _confirm_admin_password(request, pw)
+    try:
+        cands = sorted((os.path.join(DATA_DIR, f) for f in os.listdir(DATA_DIR) if f.startswith(os.path.basename(DB_FILE) + ".bak-rescue-")), reverse=True)
+    except Exception:
+        cands = []
+    if os.path.exists(DB_FILE + ".bak"):
+        cands.append(DB_FILE + ".bak")
+    if not cands:
+        raise HTTPException(status_code=409, detail="Запасной копии нет — восстановить нечего. Загрузите резервную копию из файла")
+    st, used = None, ""
+    for c in cands:
+        try:
+            with open(c, "r", encoding="utf-8") as f:
+                x = json.load(f)
+        except Exception:
+            continue
+        if isinstance(x, dict) and isinstance(x.get("profiles"), list) and isinstance(x.get("users", []), list) \
+                and any(isinstance(u, dict) and u.get("role") == "admin" and u.get("password") and u.get("active") is not False
+                        for u in x.get("users") or []):
+            st, used = x, os.path.basename(c)
+            break
+    if st is None:
+        raise HTTPException(status_code=409, detail="Запасная копия повреждена или в ней нет администратора — загрузите резервную копию из файла")
+    # как при загрузке копии: номер версии только вперёд — окно, оставшееся открытым на пустой базе, не перезапишет возвращённую
+    st["_rev"] = _next_rev(max(_rev_of(st), _rev_of(load_valid_state())))
+    with _BACKUP_LOCK, _STATE_LOCK:
+        _backup_make("before-restore-bak")
+        with open(DB_FILE + ".import", "w", encoding="utf-8") as f:
+            json.dump(st, f, ensure_ascii=False, indent=2)
+        os.replace(DB_FILE + ".import", DB_FILE)
+        _CORRUPT_REPLACED = True
+        _DB_CORRUPT = False
+        with _SESS_LOCK:
+            _SESSIONS.clear()
+            _sessions_save()
+        _USERS_CACHE["mtime"] = -1.0
+    _sec_log("backup-restore-bak", request, request.state.user.get("login"))
+    return {"status": "ok", "profiles": len(st.get("profiles") or []), "users": len(st.get("users") or []), "file": used,
+            "message": "База восстановлена из запасной копии (какой была перед последним сохранением). "
+                       "Войдите логином и паролем, который был до поломки."}
+
+
 @app.post("/api/backup/import")
 async def backup_import(request: Request):
     global _CORRUPT_REPLACED, _DB_CORRUPT
@@ -3415,9 +3503,47 @@ async def backup_import(request: Request):
                     os.makedirs(os.path.dirname(dest), exist_ok=True)
                     with zf.open(i) as src, open(dest, "wb") as out:
                         shutil.copyfileobj(src, out)
+                # v9.1.2: ежедневная копия делается без файлов документов. Если загрузить такую копию, папка
+                # документов раньше заменялась пустой: карточки в базе оставались, а файлы пропадали. Теперь,
+                # если в копии нет файлов документов, папка не трогается — загружается только база
+                has_docs = any(not i.is_dir() and i.filename.startswith("documents/") for i in infos)
+                old_docs = DOCS_DIR + ".old"
+                docs_swapped = False
+                if has_docs:
+                    # v9.1.3: папку документов меняем ПЕРВОЙ — это единственный шаг, который может не пройти (внутри
+                    # открыт файл). Раньше база и пользователи уже были заменены, а здесь отвечалось «База не загружена»
+                    shutil.rmtree(old_docs, ignore_errors=True)
+                    had_docs = os.path.isdir(DOCS_DIR)
+                    try:
+                        if had_docs:
+                            os.replace(DOCS_DIR, old_docs)
+                        os.replace(new_docs, DOCS_DIR)
+                    except Exception as e:
+                        _err_log("backup-import-docs", e, DOCS_DIR)
+                        if had_docs and not os.path.isdir(DOCS_DIR) and os.path.isdir(old_docs):
+                            os.replace(old_docs, DOCS_DIR)   # вернуть как было
+                        shutil.rmtree(new_docs, ignore_errors=True)   # распакованные из копии файлы — тоже убрать
+                        raise HTTPException(status_code=409, detail="Не удалось заменить папку документов — в ней открыт файл. "
+                                                                    "Закройте открытые документы и повторите загрузку копии. База не изменена.")
+                    docs_swapped = True
                 with open(DB_FILE + ".import", "w", encoding="utf-8") as f:
                     json.dump(st, f, ensure_ascii=False, indent=2)
-                os.replace(DB_FILE + ".import", DB_FILE)
+                try:
+                    os.replace(DB_FILE + ".import", DB_FILE)
+                except Exception as e:
+                    _err_log("backup-import-db", e, DB_FILE)
+                    if docs_swapped and os.path.isdir(old_docs):
+                        try:
+                            shutil.rmtree(DOCS_DIR, ignore_errors=True)
+                            os.replace(old_docs, DOCS_DIR)   # v9.1.3: база не поменялась — документы возвращаем
+                            docs_swapped = False
+                        except Exception as e2:
+                            _err_log("backup-import-db-rollback", e2, DOCS_DIR)
+                    try:
+                        os.remove(DB_FILE + ".import")
+                    except Exception:
+                        pass
+                    raise
                 _CORRUPT_REPLACED = True   # на диске снова рабочая база
                 _DB_CORRUPT = False        # предупреждение в окне больше не нужно
                 if "security.json" in names:
@@ -3426,19 +3552,8 @@ async def backup_import(request: Request):
                     os.replace(SECURITY_FILE + ".import", SECURITY_FILE)
                 elif os.path.exists(SECURITY_FILE):
                     os.remove(SECURITY_FILE)
-                # v9.1.2: ежедневная копия делается без файлов документов. Если загрузить такую копию, папка
-                # документов раньше заменялась пустой: карточки в базе оставались, а файлы пропадали. Теперь,
-                # если в копии нет файлов документов, папка не трогается — загружается только база
-                has_docs = any(not i.is_dir() and i.filename.startswith("documents/") for i in infos)
-                old_docs = DOCS_DIR + ".old"
                 shutil.rmtree(old_docs, ignore_errors=True)
-                if has_docs:
-                    if os.path.isdir(DOCS_DIR):
-                        os.replace(DOCS_DIR, old_docs)
-                    os.replace(new_docs, DOCS_DIR)
-                    shutil.rmtree(old_docs, ignore_errors=True)
-                else:
-                    shutil.rmtree(new_docs, ignore_errors=True)
+                shutil.rmtree(new_docs, ignore_errors=True)
                 with _SESS_LOCK:
                     _SESSIONS.clear()
                     _sessions_save()

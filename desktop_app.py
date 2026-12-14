@@ -666,7 +666,9 @@ def main():
     try:
         subprocess.run([
             "powershell", "-NoProfile", "-Command",
-            "Get-NetTCPConnection -LocalPort 18080 -ErrorAction SilentlyContinue | ForEach-Object { if ($_.OwningProcess -gt 0) { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue } }"
+            # v9.1.3: освобождаем тот порт, на котором будет работать программа (port), а не зашитый 18080:
+            # когда 18080 занят другой программой и сохранён другой порт, здесь убивался чужой процесс
+            ("Get-NetTCPConnection -LocalPort %d -ErrorAction SilentlyContinue | ForEach-Object { if ($_.OwningProcess -gt 0) { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue } }" % port)
         ], creationflags=0x08000000, check=False)
     except Exception:
         pass

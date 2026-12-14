@@ -1,4 +1,4 @@
-name: Build and Release v9.1.2
+name: Build and Release v9.1.3
 on:
   push:
     branches: [ main ]
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Build Verify and Publish v9.1.2
+      - name: Build Verify and Publish v9.1.3
         shell: python
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -25,14 +25,14 @@ jobs:
           subprocess.run([sys.executable, "-m", "pip", "install", "pyinstaller", "python-docx", "openpyxl", "fastapi==0.115.12", "uvicorn==0.34.0", "pydantic"], check=True)
 
           # 1. Проверка версии и сервера
-          assert pathlib.Path("version.txt").read_text(encoding="utf-8").strip() == "9.1.2", "version.txt должен содержать 9.1.2"
+          assert pathlib.Path("version.txt").read_text(encoding="utf-8").strip() == "9.1.3", "version.txt должен содержать 9.1.3"
           import server
-          assert server.APP_VERSION == "v9.1.2", "server.APP_VERSION должен быть v9.1.2"
+          assert server.APP_VERSION == "v9.1.3", "server.APP_VERSION должен быть v9.1.3"
           # v8.6.4: версия, зашитая в страницу, обязана совпадать с версией сервера — иначе
           # после обновления у всех висит плашка «Страница устарела», которую F5 не убирает (промах 01.12).
           _idx = pathlib.Path("static/index.html").read_text(encoding="utf-8")
-          assert "appVersion: 'v9.1.2'" in _idx, "static/index.html: appVersion должен быть 9.1.2 (сверяется с версией сервера)"
-          assert "<title>ПУТЁВКА v9.1.2" in _idx and "data-app-version>v9.1.2<" in _idx, "static/index.html: бейдж/заголовок версии страницы не 9.1.2"
+          assert "appVersion: 'v9.1.3'" in _idx, "static/index.html: appVersion должен быть 9.1.3 (сверяется с версией сервера)"
+          assert "<title>ПУТЁВКА v9.1.3" in _idx and "data-app-version>v9.1.3<" in _idx, "static/index.html: бейдж/заголовок версии страницы не 9.1.3"
 
           # 2. Проверка синтаксиса JavaScript клиента
           h = pathlib.Path("static/index.html").read_text(encoding="utf-8")
@@ -108,6 +108,11 @@ jobs:
           # v9.1.2: блок «Документы» — копия без документов не трогает папку, честное удаление, одинаковый файл Word/Excel
           assert "documentsKept" in _srv and "def _zip_stable" in _srv and "X-Archive-Count" in _srv, "Нет правок «Документов» на сервере (v9.1.2)"
           assert "function deleteDocumentFileOnServer" in h and "function forgetDeletedDocumentFiles" in h and "docPreviewSeq" in h, "Нет правок «Документов» в странице (v9.1.2)"
+          # v9.1.3: база и «Документы» — спасённая запасная копия и возврат из неё, порядок загрузки копии, проверки скачиваний
+          assert "def _save_bak_rescue_copy" in _srv and "/api/backup/restore-bak" in _srv and "docs_swapped" in _srv, "Нет правок базы и копий на сервере (v9.1.3)"
+          assert "function fetchServerFile" in h and "function docsSelFallback" in h and "function restoreDbFromBak" in h, "Нет правок «Документов» в странице (v9.1.3)"
+          # v9.1.3: печать путевого листа под скоросшиватель — поле слева 26 мм, бланк уменьшен и в печати, и в предпросмотре
+          assert "margin: 5mm 6mm 5mm 26mm" in h and "width: 178mm !important" in h and h.count("scale(0.89899)") == 2, "Нет поля скоросшивателя в печати (v9.1.3)"
           # «сторож физики»: расчёт топлива, ручные маршруты, время и чеки — на настоящих функциях страницы
           subprocess.run(["node", "tests/physics_watchdog.js"], check=True)
 
@@ -125,14 +130,14 @@ jobs:
           subprocess.run(["pyinstaller", "--noconfirm", "--clean", "--onefile", "--noconsole", "--name", "Putevka", "--icon", "putevka.ico", "--version-file", "file_version_info.txt", "--add-data", "static;static", "--add-data", "data;data", "--add-data", "version.txt;.", "desktop_app.py"], check=True)
 
           # 4. Формирование архивов релиза
-          z1 = zipfile.ZipFile("putevka_windows_desktop_app_v9_1_2.zip", "w", zipfile.ZIP_DEFLATED)
+          z1 = zipfile.ZipFile("putevka_windows_desktop_app_v9_1_3.zip", "w", zipfile.ZIP_DEFLATED)
           for f in ["dist/Putevka.exe", "update.ps1", "update.sh", "version.txt"]:
               if os.path.exists(f):
                   z1.write(f, os.path.basename(f))
           z1.close()
 
           srv_files = ["server.py", "desktop_app.py", "version.txt", "requirements.txt", "Dockerfile", "docker-compose.yml", "install.sh", "update.ps1", "static/index.html", "static/ocr/ppocr_det_v3.onnx", "static/ocr/ppocr_eslav_rec_v5.onnx", "static/ocr/ppocr_eslav_dict.txt", "static/ocr/NOTICE.txt", "static/vendor/tailwind-3.4.17.js", "static/vendor/chart-4.4.1.umd.min.js", "static/vendor/xlsx-0.20.3.full.min.js", "static/vendor/pdf-3.11.174.min.js", "static/vendor/pdf.worker-3.11.174.min.js", "static/vendor/NOTICE.txt", "data/app_data.json", "data/putevka_db.json", "templates_xls/template_0345001.xlsx"]
-          z2 = zipfile.ZipFile("putevka_server_v9_1_2.zip", "w", zipfile.ZIP_DEFLATED)
+          z2 = zipfile.ZipFile("putevka_server_v9_1_3.zip", "w", zipfile.ZIP_DEFLATED)
           for f in srv_files:
               if os.path.exists(f):
                   z2.write(f, f)
@@ -141,5 +146,5 @@ jobs:
           # 5. Архивы и exe — только в релизе (раньше коммитились в репозиторий вместе с build/ и dist/)
 
           # 6. Публикация релиза GitHub
-          subprocess.run(["gh", "release", "delete", "v9.1.2", "--yes", "--cleanup-tag"], check=False)
-          subprocess.run(["gh", "release", "create", "v9.1.2", "dist/Putevka.exe", "putevka_windows_desktop_app_v9_1_2.zip", "putevka_server_v9_1_2.zip", "install.sh", "update.ps1", "--title", "АСУ ПУТЁВКА v9.1.2 — документы надёжнее: ежедневная копия не трогает папку «Документы», честные сообщения Word и Excel", "--notes", "Что нового в 9.1.2.\n\n• Резервные копии. Ежедневная копия делается без файлов документов. Если загрузить такую копию, раньше папка документов заменялась пустой: карточки оставались, а файлы пропадали. Теперь в этом случае загружается только база, а папка «Документы» остаётся на месте — программа скажет об этом после загрузки. Копия, выгруженная вручную, по-прежнему содержит документы и восстанавливает их.\n• Word и Excel. Повторная выгрузка того же путевого листа (за день или за месяц) заменяет в «Документах» прежнюю копию, а не добавляет вторую с тем же именем. Если копию сохранить не удалось, сообщение говорит об этом прямо.\n• Удаление документа. Карточка убирается, только когда файл действительно удалён. Если файл открыт в другой программе, документ остаётся на месте, и программа объясняет причину.\n• «Переложить». Документ с прошедшим сроком больше не перебивает более поздний срок в карточке водителя, если вы не меняли поле срока.\n• «Разобрать» теперь читает и фотографии — так же, как при загрузке.\n• Распознавание. «Прописан по адресу… с 01.07.2021» больше не считается сроком действия; имя файла вида «ПЛ_2026_10» определяет месяц; код формы 0345001 не ищется внутри других номеров; большие текстовые файлы читаются.\n• Загрузка файлов. В длинной пачке база сохраняется каждые 5 файлов; после загрузки одного файла сбрасывается поиск, чтобы файл был виден; архив документов сообщает, сколько файлов в него не попало.\n\nОбновление с 9.1.1: база сохраняется целиком, маршруты не меняются. Перед обновлением рекомендуется выгрузить резервную копию базы. Подробности — в CHANGELOG.md.\n\nУстановка и обновление на Linux прежние, под root: wget -nv -O- https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | bash", "--latest"], check=True)
+          subprocess.run(["gh", "release", "delete", "v9.1.3", "--yes", "--cleanup-tag"], check=False)
+          subprocess.run(["gh", "release", "create", "v9.1.3", "dist/Putevka.exe", "putevka_windows_desktop_app_v9_1_3.zip", "putevka_server_v9_1_3.zip", "install.sh", "update.ps1", "--title", "АСУ ПУТЁВКА v9.1.3 — базу можно вернуть из запасной копии, скачивание файлов сообщает об ошибках, исправления в «Документах»", "--notes", "Что нового в 9.1.3.\n\n• База не читается. Если файл базы повреждён, программа открывает пустую базу и предупреждает об этом. Теперь рядом дополнительно сохраняется запасная копия базы перед последним сохранением, а в предупреждении есть кнопка «Вернуть базу из запасной копии»: создайте администратора, войдите и нажмите её — база вернётся, вход прежним логином и паролем.\n• Загрузка резервной копии. Если в папке документов открыт файл, копия не загружается, и программа просит закрыть файл; база при этом остаётся прежней. Раньше в этом случае база уже была заменена, а сообщение об ошибке ничего не объясняло.\n• Скачивание. «Скачать» у документа, выгрузка базы и скачивание копии из списка сообщают, если файла нет, сеанс закрылся или сервер не ответил. Раньше в этом случае на диск мог сохраниться файл с ошибкой вместо документа.\n• «Переложить». Документ «без месяца» можно переименовать, не перенося его в текущий месяц; год документа виден в окне, даже если он старый; в массовом «Переложить» пустой выбор не запускает перенос, а при переносе в папку без месяцев подтверждение предупреждает о сбросе месяца и года.\n• Дерево папок. Если выбранная папка исчезла (удалили последний документ с истекающим сроком или водителя), показываются все документы; брошенная в окно папка даёт подсказку.\n• Срок действия в последний день считается действующим весь день.\n• Оболочка Windows: при запуске освобождается порт самой программы, а не всегда 18080.\n• Печать под скоросшиватель. Путевой лист на листе А4 сдвинут вправо: слева оставлено поле 20 мм под отверстия. Бланк и раньше занимал весь лист, поэтому печатается немного меньше (примерно на 10 %), все пропорции сохранены; предпросмотр показывает лист так же, как он выйдет из принтера.\n\nОбновление с 9.1.2: база сохраняется целиком, маршруты не меняются. Перед обновлением рекомендуется выгрузить резервную копию базы. Подробности — в CHANGELOG.md.\n\nУстановка и обновление на Linux прежние, под root: wget -nv -O- https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | bash", "--latest"], check=True)
