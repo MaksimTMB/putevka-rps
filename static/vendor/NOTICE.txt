@@ -8,3 +8,8 @@ pdf-3.11.174.min.js         — PDF.js 3.11.174, Apache License 2.0, https://moz
 pdf.worker-3.11.174.min.js  — PDF.js 3.11.174 (фоновый обработчик), Apache License 2.0
 
 Файлы не изменялись; совпадают с опубликованными (контрольные суммы SRI — в static/index.html).
+
+fonts/inter-var-cyrillic.woff2,
+fonts/inter-var-latin.woff2    — Inter (variable), подмножества «кириллица» и «латиница», SIL Open Font License 1.1,
+                                  https://rsms.me/inter/ ; текст лицензии — fonts/OFL-Inter.txt (v9.2.0: шрифт лежит в программе,
+                                  страница не ходит за ним на серверы Google)
