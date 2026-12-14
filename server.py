@@ -10,9 +10,9 @@ import openpyxl
 from openpyxl.styles import Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-APP_VERSION = "v9.1.1"
+APP_VERSION = "v9.1.2"
 
-app = FastAPI(title="ПУТЁВКА v9.1.1 — Форма № 3 (ОКУД 0345001)")
+app = FastAPI(title="ПУТЁВКА v9.1.2 — Форма № 3 (ОКУД 0345001)")
 
 import sys
 if getattr(sys, "frozen", False):
@@ -119,8 +119,11 @@ def _drop_removed_features(st: dict) -> dict:
     st.pop("removedNotice", None)   # сообщение могло сохраниться в базе вместе с окном — повторно не показываем
     st["users"] = kept
     relabelled = 0
-    for d in st.get("savedDocuments") or []:
-        if isinstance(d, dict) and d.get("kind") == "Штрафы":
+    docs = [d for d in st.get("savedDocuments") or [] if isinstance(d, dict)]
+    if len(docs) != len(st.get("savedDocuments") or []):
+        st["savedDocuments"] = docs   # v9.1.2: число или строка в списке документов роняли «Документы» и «Сроки»
+    for d in docs:
+        if d.get("kind") == "Штрафы":
             d["kind"] = ""
             relabelled += 1
     notice = {}
@@ -414,6 +417,34 @@ def build_word_table_xml(s_obj, styles, overrides, target_w_dxa=11220, target_h_
     return "".join(xml)
 
 
+def _zip_stable(entries) -> bytes:
+    """v9.1.2: собрать zip с постоянной датой записей — одинаковое содержимое даёт одинаковые байты и один
+    отпечаток sha1. На раскрытие файла в Word и Excel не влияет."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, data in entries:
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            zf.writestr(info, data)
+    return buf.getvalue()
+
+
+def _zip_stable_resave(data: bytes) -> bytes:
+    """v9.1.2: перепаковать готовый zip (его собирает openpyxl) с постоянной датой записей; в свойствах книги
+    (docProps/core.xml) — постоянные даты создания и изменения. Раньше каждый экспорт Excel имел новые байты."""
+    with zipfile.ZipFile(io.BytesIO(data)) as src:
+        entries = []
+        for info in src.infolist():
+            if info.is_dir():
+                continue
+            body = src.read(info.filename)
+            if info.filename == "docProps/core.xml":
+                body = re.sub(rb"(<dcterms:(?:created|modified)[^>]*>)[^<]*(</dcterms:(?:created|modified)>)",
+                              rb"\g<1>2000-01-01T00:00:00Z\g<2>", body)
+            entries.append((info.filename, body))
+    return _zip_stable(entries)
+
+
 def generate_docx_bytes(prof: dict, days_list: list, schema: dict) -> bytes:
     sect_break = (
         '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>'
@@ -467,12 +498,8 @@ def generate_docx_bytes(prof: dict, days_list: list, schema: dict) -> bytes:
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
         "</Relationships>"
     )
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("[Content_Types].xml", content_types)
-        zf.writestr("_rels/.rels", rels)
-        zf.writestr("word/document.xml", doc_xml)
-    return buf.getvalue()
+    # v9.1.2: раньше в записи архива попадало текущее время — каждая выгрузка создавала в «Документах» новую копию
+    return _zip_stable((("[Content_Types].xml", content_types), ("_rels/.rels", rels), ("word/document.xml", doc_xml)))
 
 
 def populate_xlsx_sheet(ws, s_obj, styles, overrides, is_back=False):
@@ -598,7 +625,7 @@ def generate_xlsx_bytes(prof: dict, days_list: list, schema: dict) -> bytes:
 
     buf = io.BytesIO()
     wb.save(buf)
-    return buf.getvalue()
+    return _zip_stable_resave(buf.getvalue())   # v9.1.2: тот же путевой лист — тот же файл
 
 
 @app.get("/")
@@ -1962,7 +1989,7 @@ DOC_KIND_RULES = [
     ("driver", "Кадровые документы", [r"трудов\w*\s+(?:договор|книжк)", r"приказ\w*\s+о\s+при[её]ме", r"доверенност", r"\bdogovor\b"]),
 ]
 
-WAYBILL_STRONG = [r"путев\w*\s+лист\w*\s+легков", r"0345001", r"оборотная\s+сторона\s+путев"]
+WAYBILL_STRONG = [r"путев\w*\s+лист\w*\s+легков", r"\b0345001\b", r"оборотная\s+сторона\s+путев"]
 WAYBILL_WEAK = [r"путев\w*\s+лист", r"\bputev\w*", r"\bпл[\s_-]+\d{2}[._]\d{2}"]
 RECEIPTS_WORDS = [r"ведомост", r"транзакц", r"топливн\w*\s+карт", r"роснефть", r"отч[её]т\w*\s+по\s+карт", r"чек\w*\s+(?:азс|гсм)", r"\bgsm\b", r"\bvedomost"]
 
@@ -1972,6 +1999,15 @@ RU_MONTH_FULL = {
 }
 # латинские двойники букв номера + частая транслитерация (V→В, R→Р, N→Н, S→С, U→У)
 _LAT2CYR = str.maketrans("ABEKMHOPCTYXVRNSU", "АВЕКМНОРСТУХВРНСУ")
+
+
+def _int0(v) -> int:
+    """v9.1.2: целое из поля запроса или 0 — «», мусор или невероятно большое число не должны ронять запрос."""
+    try:
+        n = int(str(v).strip() or 0)
+    except Exception:
+        return 0
+    return n if -100000 < n < 100000 else 0
 
 
 def _doc_norm(s: str) -> str:
@@ -2024,9 +2060,14 @@ def doc_extract_text(filename: str, raw: bytes, limit: int = 60000) -> str:
             return ""
         if low.endswith((".pdf", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff", ".heic", ".webp", ".doc", ".xls", ".zip", ".rar", ".7z")) or raw[:4] in (b"%PDF", b"\xd0\xcf\x11\xe0"):
             return ""
+        # v9.1.2: срез не должен разрезать многобайтовый символ — иначе текст в utf-8 «не читался»,
+        # и файл уходил в запасную кодировку с кракозябрами или вовсе без текста
+        cut = min(len(raw), limit * 4)
+        while cut > 0 and cut < len(raw) and (raw[cut] & 0xC0) == 0x80:
+            cut -= 1
         for enc in ("utf-8-sig", "cp1251"):
             try:
-                text = raw[: limit * 4].decode(enc)
+                text = raw[:cut].decode(enc)
                 break
             except Exception:
                 text = None
@@ -2078,7 +2119,12 @@ def _doc_rows_from_raw(filename: str, raw: bytes):
         delim = ";" if sum(ln.count(";") for ln in lines[:10]) >= sum(ln.count(",") for ln in lines[:10]) else ","
         if sum(ln.count("\t") for ln in lines[:10]) > sum(ln.count(delim) for ln in lines[:10]):
             delim = "\t"
-        return [(filename, list(csv.reader(lines, delimiter=delim)))]
+        # v9.1.2: строка длиннее лимита модуля csv (выгрузка в одну строку) роняла запрос 500-й — теперь
+        # программа просто не находит в таком файле чеков, а сам файл загружается
+        try:
+            return [(filename, list(csv.reader(lines, delimiter=delim)))]
+        except Exception:
+            return []
     return []
 
 
@@ -2141,9 +2187,14 @@ def doc_match_profile(text: str, profiles: list, extra_hints: list = None):
     return top[0], why[top[0]], scores
 
 
-def _doc_find_period(text: str):
-    """(год, месяц) из текста/имени: «октябрь 2026», «10.2026», «2026-10», «2026_10»."""
+def _doc_find_period(text: str, spaced: bool = False):
+    """(год, месяц) из текста/имени: «октябрь 2026», «10.2026», «2026-10», «2026_10».
+    v9.1.2: spaced=True — разделителем может быть пробел («2026 10», «10 2026»): _doc_norm превращает «_» в пробел,
+    и имя «ПЛ_2026_10» раньше периодом не считалось. Только для имени файла: в тексте «2026 10» — обычно не период."""
     t = _doc_norm(text)
+    if spaced:
+        t = re.sub(r"\b(20[2-3]\d) (0?[1-9]|1[0-2])\b(?!\d)(?![:.]\d)", r"\1-\2", t)
+        t = re.sub(r"\b(0?[1-9]|1[0-2]) (20[2-3]\d)\b(?!\d)", r"\1-\2", t)
     for stem, num in RU_MONTH_FULL.items():
         m = re.search(rf"\b{stem}\w*\s+(20[2-3]\d)", t)
         if m:
@@ -2171,9 +2222,11 @@ def _doc_valid_until(text: str):
     """Срок действия: дата после «до/по/действителен/окончания» — самая поздняя из таких."""
     t = text or ""
     best = None
-    for m in re.finditer(r"(?:действит\w*|срок\w*\s+действ\w*|окончани\w*|\bдо\b|\bпо\b)[^0-9\n]{0,40}(0?[1-9]|[12]\d|3[01])[./](0?[1-9]|1[0-2])[./](20[2-4]\d)", t, re.I):
+    # v9.1.2: «прописан по адресу … с 01.07.2021» — это дата «с», а не срок действия: между словом и датой
+    # не должно стоять отдельного «с»
+    for m in re.finditer(r"(?:действит\w*|срок\w*\s+действ\w*|окончани\w*|\bдо\b|\bпо\b)((?:(?!\bс\b)[^0-9\n]){0,40})(0?[1-9]|[12]\d|3[01])[./](0?[1-9]|1[0-2])[./](20[2-4]\d)", t, re.I):
         try:
-            d = datetime.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+            d = datetime.date(int(m.group(4)), int(m.group(3)), int(m.group(2)))
         except ValueError:
             continue
         if best is None or d > best:
@@ -2202,7 +2255,7 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
     if not sheets and extracted_text and (filename or "").lower().endswith((".xls", ".ods")):
         sheets = [(filename, _rows_from_text_table(extracted_text))]
     fy, fm = (fallback_year or 2026), (fallback_month or 9)
-    fp = _doc_find_period(name_text + " " + body[:3000])
+    fp = _doc_find_period(name_text, True) or _doc_find_period(name_text + " " + body[:3000])
     if fp:
         fy, fm = fp
     for sname, rows in sheets:
@@ -2293,7 +2346,7 @@ def classify_document(filename: str, raw: bytes, extracted_text: str = "", state
         if m:
             year, month = int(m.group(3)), int(m.group(2))
         else:
-            per = _doc_find_period(name_text) or _doc_find_period(body[:4000])
+            per = _doc_find_period(name_text, True) or _doc_find_period(body[:4000])
             ds = _doc_dates(name_text + " " + text[:20000])
             if per:
                 year, month = per
@@ -2400,7 +2453,7 @@ def documents_upload(payload: dict = Body(...)):
         return {"status": "ok", "document": meta, "receipts": []}
     if auto:
         cls = classify_document(filename, raw, str(payload.get("extractedText") or ""), None,
-                                profile_id, int(payload.get("fallbackYear") or 0), int(payload.get("fallbackMonth") or 0))
+                                profile_id, _int0(payload.get("fallbackYear")), _int0(payload.get("fallbackMonth")))
         receipts = cls.pop("receipts", [])
         meta.update(cls)
         meta["type"] = {"receipts": "receipt", "waybills": "waybill"}.get(cls["category"], "document")
@@ -2416,10 +2469,14 @@ def documents_reclassify(payload: dict = Body(...)):
     path = os.path.join(DOCS_DIR, safe)
     if not safe or not os.path.exists(path):
         raise HTTPException(status_code=404, detail="Файл не найден")
-    with open(path, "rb") as f:
-        raw = f.read()
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except Exception:
+        # v9.1.2: файл есть, но не читается (занят, пропал) — раньше это было «500» без объяснения
+        raise HTTPException(status_code=409, detail="Файл не читается — он открыт в другой программе или повреждён")
     cls = classify_document(str(payload.get("fileName") or safe), raw, str(payload.get("extractedText") or ""), None,
-                            str(payload.get("fallbackProfileId") or ""), int(payload.get("fallbackYear") or 0), int(payload.get("fallbackMonth") or 0))
+                            str(payload.get("fallbackProfileId") or ""), _int0(payload.get("fallbackYear")), _int0(payload.get("fallbackMonth")))
     receipts = cls.pop("receipts", [])
     cls["sha1"] = hashlib.sha1(raw).hexdigest()
     return {"status": "ok", "classification": cls, "receipts": receipts}
@@ -2439,6 +2496,7 @@ def documents_zip(payload: dict = Body(...)):
 
     buf = io.BytesIO()
     used = set()
+    count = 0
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for it in items[:2000]:
             safe = os.path.basename(str(it.get("storedName") or ""))
@@ -2455,9 +2513,12 @@ def documents_zip(payload: dict = Body(...)):
                 n += 1
             used.add(arc)
             zf.write(path, arc)
+            count += 1
     stamp = datetime.datetime.now().strftime("%Y-%m-%d")
+    # v9.1.2: отсутствующие файлы пропускаются, но их число больше не скрывается — страница называет его
     return StreamingResponse(io.BytesIO(buf.getvalue()), media_type="application/zip",
-                             headers={"Content-Disposition": "attachment; filename*=UTF-8''" + urllib.parse.quote(f"Документы_{stamp}.zip")})
+                             headers={"Content-Disposition": "attachment; filename*=UTF-8''" + urllib.parse.quote(f"Документы_{stamp}.zip"),
+                                      "X-Archive-Count": str(count)})
 
 
 @app.get("/api/documents/text/{stored_name}")
@@ -2498,14 +2559,19 @@ def documents_download(stored_name: str, request: Request, inline: int = 0, name
 
 @app.post("/api/documents/delete")
 def documents_delete(payload: dict = Body(...)):
+    """v9.1.2: «ok» — файла на сервере больше нет (удалён или его уже не было); 409 — удалить не получилось
+    (обычно файл открыт в другой программе). Раньше ответ был «ok» всегда, и карточка исчезала, а файл оставался."""
     stored_name = str(payload.get("storedName") or "")
     safe = os.path.basename(stored_name)
+    if not safe or safe in (".", ".."):
+        raise HTTPException(status_code=400, detail="Не указан файл документа")
     path = os.path.join(DOCS_DIR, safe)
-    if os.path.exists(path):
+    if os.path.isfile(path):
         try:
             os.remove(path)
-        except Exception:
-            pass
+        except Exception as e:
+            _err_log("documents/delete", e, safe)
+            raise HTTPException(status_code=409, detail="файл занят другой программой — закройте его и повторите удаление")
     return {"status": "ok"}
 
 
@@ -3237,8 +3303,11 @@ def _backup_make(reason: str, dest_dir: str = None, with_documents: bool = True)
                 "documents": len(docs), "withDocuments": with_documents}
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=1))
-        if os.path.exists(DB_FILE):
-            zf.write(DB_FILE, "putevka_db.json")
+        # v9.1.2: базу читаем под тем же замком, что и запись: иначе сохранение в этот момент могло не суметь
+        # заменить файл (Windows не даёт заменить файл, открытый для чтения) — «Не сохранено: ошибка сервера»
+        with _STATE_LOCK:
+            if os.path.exists(DB_FILE):
+                zf.write(DB_FILE, "putevka_db.json")
         if os.path.exists(SECURITY_FILE):
             zf.write(SECURITY_FILE, "security.json")
         for full, arc in docs:
@@ -3357,20 +3426,28 @@ async def backup_import(request: Request):
                     os.replace(SECURITY_FILE + ".import", SECURITY_FILE)
                 elif os.path.exists(SECURITY_FILE):
                     os.remove(SECURITY_FILE)
+                # v9.1.2: ежедневная копия делается без файлов документов. Если загрузить такую копию, папка
+                # документов раньше заменялась пустой: карточки в базе оставались, а файлы пропадали. Теперь,
+                # если в копии нет файлов документов, папка не трогается — загружается только база
+                has_docs = any(not i.is_dir() and i.filename.startswith("documents/") for i in infos)
                 old_docs = DOCS_DIR + ".old"
                 shutil.rmtree(old_docs, ignore_errors=True)
-                if os.path.isdir(DOCS_DIR):
-                    os.replace(DOCS_DIR, old_docs)
-                os.replace(new_docs, DOCS_DIR)
-                shutil.rmtree(old_docs, ignore_errors=True)
+                if has_docs:
+                    if os.path.isdir(DOCS_DIR):
+                        os.replace(DOCS_DIR, old_docs)
+                    os.replace(new_docs, DOCS_DIR)
+                    shutil.rmtree(old_docs, ignore_errors=True)
+                else:
+                    shutil.rmtree(new_docs, ignore_errors=True)
                 with _SESS_LOCK:
                     _SESSIONS.clear()
                     _sessions_save()
                 _USERS_CACHE["mtime"] = -1.0
         _sec_log("backup-import", request, request.state.user.get("login"))
         return {"status": "ok", "backupBefore": os.path.basename(before), "profiles": len(st.get("profiles") or []),
-                "users": len(st.get("users") or []),
-                "message": "База загружена. Войдите логином и паролем из загруженной базы."}
+                "users": len(st.get("users") or []), "documentsKept": not has_docs,
+                "message": "База загружена. Войдите логином и паролем из загруженной базы."
+                           + ("" if has_docs else " В копии не было файлов документов — папка «Документы» оставлена прежней.")}
     finally:
         try:
             os.remove(tmp)
