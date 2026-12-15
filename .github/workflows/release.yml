@@ -1,4 +1,4 @@
-name: Build and Release v9.2.0
+name: Build and Release v9.2.1
 on:
   push:
     branches: [ main ]
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Build Verify and Publish v9.2.0
+      - name: Build Verify and Publish v9.2.1
         shell: python
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -25,14 +25,14 @@ jobs:
           subprocess.run([sys.executable, "-m", "pip", "install", "pyinstaller", "python-docx", "openpyxl", "fastapi==0.115.12", "uvicorn==0.34.0", "pydantic"], check=True)
 
           # 1. Проверка версии и сервера
-          assert pathlib.Path("version.txt").read_text(encoding="utf-8").strip() == "9.2.0", "version.txt должен содержать 9.2.0"
+          assert pathlib.Path("version.txt").read_text(encoding="utf-8").strip() == "9.2.1", "version.txt должен содержать 9.2.1"
           import server
-          assert server.APP_VERSION == "v9.2.0", "server.APP_VERSION должен быть v9.2.0"
+          assert server.APP_VERSION == "v9.2.1", "server.APP_VERSION должен быть v9.2.1"
           # v8.6.4: версия, зашитая в страницу, обязана совпадать с версией сервера — иначе
           # после обновления у всех висит плашка «Страница устарела», которую F5 не убирает (промах 01.12).
           _idx = pathlib.Path("static/index.html").read_text(encoding="utf-8")
-          assert "appVersion: 'v9.2.0'" in _idx, "static/index.html: appVersion должен быть 9.2.0 (сверяется с версией сервера)"
-          assert "<title>ПУТЁВКА v9.2.0" in _idx and "data-app-version>v9.2.0<" in _idx, "static/index.html: бейдж/заголовок версии страницы не 9.2.0"
+          assert "appVersion: 'v9.2.1'" in _idx, "static/index.html: appVersion должен быть 9.2.1 (сверяется с версией сервера)"
+          assert "<title>ПУТЁВКА v9.2.1" in _idx and "data-app-version>v9.2.1<" in _idx, "static/index.html: бейдж/заголовок версии страницы не 9.2.1"
 
           # 2. Проверка синтаксиса JavaScript клиента
           h = pathlib.Path("static/index.html").read_text(encoding="utf-8")
@@ -114,9 +114,11 @@ jobs:
           # v9.1.3: печать путевого листа под скоросшиватель — поле слева 26 мм, бланк уменьшен и в печати, и в предпросмотре
           assert "margin: 5mm 6mm 5mm 26mm" in h and "width: 178mm !important" in h and h.count("scale(0.89899)") == 2, "Нет поля скоросшивателя в печати (v9.1.3)"
           # v9.2.0: новый внешний вид — логотип комплекта, шрифт Inter внутри программы, движение по умолчанию, своя панель списков
-          assert "function pvSelOpen" in h and "function pvEnterView" in h and "function pvApplyMotion" in h and 'class="pv-logo' in h, "Нет редизайна интерфейса (v9.2.0)"
+          assert "function pvSelOpen" in h and "function pvEnterView" in h and "function pvSelChoose" in h and 'class="pv-logo' in h, "Нет редизайна интерфейса (v9.2.0)"
           assert "fonts.googleapis.com" not in h and not re.search(r"(?<!static)/vendor/fonts/", h), "Страница ходит за шрифтом наружу или указывает адрес шрифта, который сервер не отдаёт (v9.2.0)"
-          assert "function setMotion" in h and "localStorage.getItem('putevka_motion')" in h and "stored !== 'off' && stored !== 'auto'" in h, "Нет настройки «Анимация интерфейса» или движение не включено по умолчанию (v9.2.0)"
+          # v9.2.1: движение всегда — выключателей нет; шрифт и логотип сервер ищет и в папке программы, и внутри exe
+          assert "setMotion" not in h and "motionOpt" not in h and "pv-reduce" not in h and "classList.add('pv-force')" in h, "Вернулись выключатели анимации или движение не включено всегда (v9.2.1)"
+          assert "def _page_asset" in _srv and "def get_page_logo" in _srv and "def get_page_font" in _srv, "Сервер не отдаёт шрифт и логотип изнутри exe (v9.2.1)"
           for _f in ("static/vendor/fonts/inter-var-cyrillic.woff2", "static/vendor/fonts/inter-var-latin.woff2", "static/vendor/fonts/OFL-Inter.txt", "static/putevka_logo_light.png", "static/putevka_logo_dark.png"):
               assert pathlib.Path(_f).stat().st_size > 1000, f"Нет файла {_f} (v9.2.0)"
           assert "ASSET_FILES += [" in _srv and "static/putevka_logo_light.png" in _srv and "static/vendor/fonts/inter-var-latin.woff2" in _srv, "Сервер не докачивает шрифт и логотип после обновления кнопкой (v9.2.0)"
@@ -137,14 +139,14 @@ jobs:
           subprocess.run(["pyinstaller", "--noconfirm", "--clean", "--onefile", "--noconsole", "--name", "Putevka", "--icon", "putevka.ico", "--version-file", "file_version_info.txt", "--add-data", "static;static", "--add-data", "data;data", "--add-data", "version.txt;.", "desktop_app.py"], check=True)
 
           # 4. Формирование архивов релиза
-          z1 = zipfile.ZipFile("putevka_windows_desktop_app_v9_2_0.zip", "w", zipfile.ZIP_DEFLATED)
+          z1 = zipfile.ZipFile("putevka_windows_desktop_app_v9_2_1.zip", "w", zipfile.ZIP_DEFLATED)
           for f in ["dist/Putevka.exe", "update.ps1", "update.sh", "version.txt"]:
               if os.path.exists(f):
                   z1.write(f, os.path.basename(f))
           z1.close()
 
           srv_files = ["server.py", "desktop_app.py", "version.txt", "requirements.txt", "Dockerfile", "docker-compose.yml", "install.sh", "update.ps1", "static/index.html", "static/ocr/ppocr_det_v3.onnx", "static/ocr/ppocr_eslav_rec_v5.onnx", "static/ocr/ppocr_eslav_dict.txt", "static/ocr/NOTICE.txt", "static/vendor/tailwind-3.4.17.js", "static/vendor/chart-4.4.1.umd.min.js", "static/vendor/xlsx-0.20.3.full.min.js", "static/vendor/pdf-3.11.174.min.js", "static/vendor/pdf.worker-3.11.174.min.js", "static/vendor/NOTICE.txt", "static/vendor/fonts/inter-var-cyrillic.woff2", "static/vendor/fonts/inter-var-latin.woff2", "static/vendor/fonts/OFL-Inter.txt", "static/putevka_logo_light.png", "static/putevka_logo_dark.png", "data/app_data.json", "data/putevka_db.json", "templates_xls/template_0345001.xlsx"]
-          z2 = zipfile.ZipFile("putevka_server_v9_2_0.zip", "w", zipfile.ZIP_DEFLATED)
+          z2 = zipfile.ZipFile("putevka_server_v9_2_1.zip", "w", zipfile.ZIP_DEFLATED)
           for f in srv_files:
               if os.path.exists(f):
                   z2.write(f, f)
@@ -153,5 +155,5 @@ jobs:
           # 5. Архивы и exe — только в релизе (раньше коммитились в репозиторий вместе с build/ и dist/)
 
           # 6. Публикация релиза GitHub
-          subprocess.run(["gh", "release", "delete", "v9.2.0", "--yes", "--cleanup-tag"], check=False)
-          subprocess.run(["gh", "release", "create", "v9.2.0", "dist/Putevka.exe", "putevka_windows_desktop_app_v9_2_0.zip", "putevka_server_v9_2_0.zip", "install.sh", "update.ps1", "--title", "АСУ ПУТЁВКА v9.2.0 — новый внешний вид, плавные переходы и выпадающие списки, шрифт внутри программы", "--notes", "Что нового в 9.2.0.\n\n• Новый внешний вид. Обновлены логотип, шрифт и оформление всех экранов: глубина у карточек и кнопок, аккуратные значки вместо эмодзи, чёткий логотип на любом экране.\n• Плавные переходы. Разделы сменяются волной, окна и выпадающие списки открываются и закрываются с движением, сообщения въезжают и уезжают, наверху бежит полоса загрузки, светлая и тёмная тема сменяются плавно.\n• Анимация включена по умолчанию. Если движение мешает, его можно отключить или подчинить настройке Windows: «Настройки программы» → «Анимация интерфейса». Выбор запоминается в браузере.\n• Шрифт теперь внутри программы. Раньше страница ждала шрифт с серверов Google; теперь всё для внешнего вида лежит в самой программе, и страница открывается одинаково при любой связи.\n\nРасчёты, база, путевые листы и печатный бланк не менялись: печатная форма осталась той же, что в 9.1.3 (с полем под скоросшиватель).\n\nОбновление с 9.1.3: база сохраняется целиком, маршруты не меняются. Перед обновлением рекомендуется выгрузить резервную копию базы. Подробности — в CHANGELOG.md.\n\nУстановка и обновление на Linux под root: wget -nv -O- https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | bash", "--latest"], check=True)
+          subprocess.run(["gh", "release", "delete", "v9.2.1", "--yes", "--cleanup-tag"], check=False)
+          subprocess.run(["gh", "release", "create", "v9.2.1", "dist/Putevka.exe", "putevka_windows_desktop_app_v9_2_1.zip", "putevka_server_v9_2_1.zip", "install.sh", "update.ps1", "--title", "АСУ ПУТЁВКА v9.2.1 — логотип и шрифт в версии для Windows, анимация всегда включена", "--notes", "Что нового в 9.2.1.\n\n• Логотип и шрифт в версии для Windows (exe). В 9.2.0 в программе для Windows не было логотипа, а текст набирался системным шрифтом: программа искала эти файлы не там, где они лежат. Исправлено.\n• Анимация всегда включена. Выключателей больше нет: движение не зависит от настройки эффектов Windows. Выбор, сделанный в 9.2.0, ни на что больше не влияет.\n\nВсё остальное — как в 9.2.0: новый внешний вид, плавные переходы, выпадающие списки, шрифт внутри программы. Расчёты, база, путевые листы и печатный бланк не менялись.\n\nОбновление с 9.2.0 или 9.1.3: база сохраняется целиком, маршруты не меняются. Перед обновлением рекомендуется выгрузить резервную копию базы. Подробности — в CHANGELOG.md.\n\nУстановка и обновление на Linux под root: wget -nv -O- https://raw.githubusercontent.com/MaksimTMB/putevka-rps/main/install.sh | bash", "--latest"], check=True)
