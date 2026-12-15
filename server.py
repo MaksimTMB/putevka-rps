@@ -10,9 +10,9 @@ import openpyxl
 from openpyxl.styles import Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-APP_VERSION = "v9.2.0"
+APP_VERSION = "v9.2.1"
 
-app = FastAPI(title="ПУТЁВКА v9.2.0 — Форма № 3 (ОКУД 0345001)")
+app = FastAPI(title="ПУТЁВКА v9.2.1 — Форма № 3 (ОКУД 0345001)")
 
 import sys
 if getattr(sys, "frozen", False):
@@ -1697,6 +1697,40 @@ def _fetch_missing_assets():
 @app.on_event("startup")
 def _assets_on_start():
     threading.Thread(target=_fetch_missing_assets, daemon=True).start()
+
+
+# v9.2.1: шрифт, его лицензия и картинки логотипа — искать и в папке программы, и внутри exe, как библиотеки
+# страницы (/vendor/{name}). В exe общий маршрут /static отдаёт папку static РЯДОМ с программой, если она там есть, —
+# а она появляется после первого же обновления кнопкой, и в ней одна страница. Эти файлы лежат только внутри exe,
+# поэтому в exe-версии 9.2.0 страница получала «не найдено»: логотипа не было, шрифт был запасной.
+PAGE_ASSET_TYPES = {
+    "vendor/fonts/inter-var-cyrillic.woff2": "font/woff2",
+    "vendor/fonts/inter-var-latin.woff2": "font/woff2",
+    "vendor/fonts/OFL-Inter.txt": "text/plain; charset=utf-8",
+    "putevka_logo_light.png": "image/png",
+    "putevka_logo_dark.png": "image/png",
+}
+
+
+def _page_asset(rel: str):
+    if rel not in PAGE_ASSET_TYPES:
+        raise HTTPException(status_code=404, detail="Нет такого файла")
+    for root in (BASE_DIR, BUNDLE_DIR):
+        p = os.path.join(root, "static", *rel.split("/"))
+        if os.path.isfile(p):
+            # без срока хранения: имена у файлов постоянные, после замены файла браузер должен взять новый
+            return FileResponse(p, media_type=PAGE_ASSET_TYPES[rel], headers={"Cache-Control": "no-cache"})
+    raise HTTPException(status_code=404, detail="Файл не найден")
+
+
+@app.get("/static/vendor/fonts/{name}")
+def get_page_font(name: str):
+    return _page_asset("vendor/fonts/" + name)
+
+
+@app.get("/static/putevka_logo_{variant}.png")
+def get_page_logo(variant: str):
+    return _page_asset("putevka_logo_" + variant + ".png")
 
 
 app.mount("/static", StaticFiles(directory=os.path.join(BUNDLE_DIR if not os.path.exists(os.path.join(BASE_DIR, "static")) else BASE_DIR, "static")), name="static")
