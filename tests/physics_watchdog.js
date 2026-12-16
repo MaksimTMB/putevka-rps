@@ -350,6 +350,200 @@ try {
     reg('V911-NORMAL-MIN-15', ds.length === 22 && ds.every(d => Number(d.km) >= 15 && (d.legs || []).every(legOk) && Number(d.end_tank) >= 8 - 0.011),
       ds.map(d => d.km + '/' + Number(d.end_tank).toFixed(1)).join(' '));
   }
+  // v9.2.2: правка дня не ужимает соседние дни короче 15 км, пока топлива хватает. «+» в счётчике маршрутов и
+  // «Случайный маршрут» удлиняют день, а пересчёт месяца гасил это по соседним дням того же промежутка между
+  // заправками — до минимального выезда 4 км (снимок владельца от 16.12.2026: день 02.09 — 8 км, четыре строки по 2 км)
+  {
+    // бак 72, старт 45 л: перед заправкой 30 л в четвёртый день в баке около 29 л — чек помещается с запасом,
+    // поэтому после правки пересчёт укорачивает соседние дни (а не удлиняет их перед заправкой)
+    const azsAddr = (ST.locations.find(l => l.zone === 'AZS' && l.active) || {}).addr || baseAddr;
+    const prof = mkProf('p922w', 72, 45);
+    const per = { title: 'Октябрь 2026', year: 2026, month: 10, startTank: 45, days: [] };
+    for (let d = 1; d <= 12; d++) {
+      const ref = d === 4 ? 30 : 0;
+      per.days.push({ date: '2026-10-' + String(d).padStart(2, '0'), date_ru: String(d).padStart(2, '0') + '.10.2026', excluded: false, is_fuel_trip: false, routeEdited: false,
+        refueled: ref, azs_addr: ref ? azsAddr : null, azs_time: ref ? '12-30' : null,
+        legs: sb.buildChainForTargetKm(baseAddr, 30, workLocs, ref ? azsAddr : null, null, ref ? '12-30' : null),
+        start_tank: 0, end_tank: 0 });
+    }
+    prof.periods = { m_2026_10: per };
+    sb.enforceStrictFuelPhysics(prof, per);
+    const all = per.days;
+    const has = name => typeof sb[name] === 'function';   // на странице без правки функции нет: проверка честно падает, а не роняет остальные
+    // запас соседних дней: сколько километров они отдадут, оставшись по 15. Первый день: промежуток до заправки в четвёртый —
+    // два дня по 15; четвёртый (с заправкой) и пятый: промежуток до конца месяца — девять дней, минус сам день
+    const roomOf = i => has('dayWindowKmRoom') ? sb.dayWindowKmRoom(per, i) : -1;
+    reg('V922-ROOM', roomOf(0) === 30 && roomOf(3) === 120 && roomOf(5) === 120, [roomOf(0), roomOf(3), roomOf(5)]);
+    // день заправки: новый маршрут держит путь до АЗС прежним, сумма равна цели, строк столько же, строка АЗС одна, строки в допуске
+    {
+      const day4 = all[3];
+      const wasPre = sb.preRefuelKm(day4);
+      const legs = has('buildDayRouteKeepAzs') ? sb.buildDayRouteKeepAzs(prof, day4, 60, workLocs, azsAddr, 5, '12-30') : [];
+      const a = legs.findIndex(l => l && l.is_azs);
+      reg('V922-KEEP-AZS', legs.length === 5 && legs.reduce((s, l) => s + Number(l.km), 0) === 60 && a >= 0 && legs.filter(l => l.is_azs).length === 1 &&
+        Math.abs(legs.slice(0, a + 1).reduce((s, l) => s + Number(l.km), 0) - wasPre) <= 1 && legs.slice(0, a + 1).every(legOk), { wasPre, legs: legs.map(l => l.km), azsAt: a });
+    }
+    // снимок и возврат: заметь ставший коротким день; после возврата месяцы равны снимку, объекты дней те же
+    {
+      const snap = has('snapshotProfilePeriods') ? sb.snapshotProfilePeriods(prof) : '';
+      const refDay = all[6];
+      const kmBefore = Number(refDay.km);
+      refDay.km = 5;
+      reg('V922-RULE-DETECTS', snap !== '' && has('dayRuleBroken') && sb.dayRuleBroken(snap, prof) === refDay.date_ru && sb.dayRuleBroken(snap, prof, refDay) === '',
+        has('dayRuleBroken') ? sb.dayRuleBroken(snap, prof) : 'на странице нет проверки правила');
+      if (snap) sb.restoreProfilePeriods(prof, snap);
+      reg('V922-RESTORE', snap !== '' && sb.snapshotProfilePeriods(prof) === snap && all[6] === refDay && Number(refDay.km) === kmBefore, '');
+    }
+    // стартовый остаток месяца поправили, а уровни дней остались от прежнего остатка: по настоящему остатку топлива на
+    // 15 км каждому дню не хватило бы и до правки — в обоих промежутках такого месяца короткий день не поломка
+    {
+      const profS = mkProf('p922s', 72, 30);
+      const perS = { title: 'Ноябрь 2026', year: 2026, month: 11, startTank: 30, days: [] };
+      for (let d = 1; d <= 6; d++) {
+        const ref = d === 4 ? 5 : 0;
+        perS.days.push({ date: '2026-11-' + String(d).padStart(2, '0'), date_ru: String(d).padStart(2, '0') + '.11.2026', excluded: false, is_fuel_trip: false, routeEdited: false,
+          refueled: ref, azs_addr: ref ? azsAddr : null, azs_time: ref ? '12-30' : null,
+          legs: sb.buildChainForTargetKm(baseAddr, 30, workLocs, ref ? azsAddr : null, null, ref ? '12-30' : null),
+          start_tank: 0, end_tank: 0 });
+      }
+      profS.periods = { m_2026_11: perS };
+      sb.enforceStrictFuelPhysics(profS, perS);
+      const daysS = perS.days, snapS = has('snapshotProfilePeriods') ? sb.snapshotProfilePeriods(profS) : '';
+      const ruleS = () => has('dayRuleBroken') ? sb.dayRuleBroken(snapS, profS) : 'на странице нет проверки правила';
+      daysS[5].km = 5;
+      const roomyS = ruleS();
+      perS.startTank = 14;
+      const tightS = ruleS();
+      daysS[5].km = 30; daysS[0].km = 5;
+      const tightS1 = ruleS();
+      if (snapS) sb.restoreProfilePeriods(profS, snapS);
+      reg('V922-STALE-START-TIGHT', snapS !== '' && roomyS === daysS[5].date_ru && tightS === '' && tightS1 === '' && perS.startTank === 30 && sb.snapshotProfilePeriods(profS) === snapS,
+        { roomyS, tightS, tightS1 });
+    }
+    // правка с откатом — так работают счётчик маршрутов, «Случайный маршрут», «Точка маршрута» и ручные правки строк
+    // (routeEditBegin / routeEditEnd). Месяц с нехваткой топлива («делить что есть»): восемь дней, бак 72, старт 23 л —
+    // топлива на 100 км, когда на восемь дней по 15 км нужно 120; дни идут по 12–16 км, и это не поломка.
+    // Ручная правка второго дня (12 → 26 км) применяется, хотя пересчёт и перераспределяет короткие дни.
+    // Кнопка на последнем дне (12 → 40 км), когда соседей трогать нельзя, — откат: топлива нет, день остался бы коротким
+    {
+      const prof2 = mkProf('p922d', 72, 23);
+      const per2 = { title: 'Октябрь 2026', year: 2026, month: 10, startTank: 23, days: [] };
+      for (let d = 1; d <= 8; d++) {
+        per2.days.push({ date: '2026-10-' + String(d).padStart(2, '0'), date_ru: String(d).padStart(2, '0') + '.10.2026', excluded: false, is_fuel_trip: false, routeEdited: false,
+          refueled: 0, azs_addr: null, azs_time: null,
+          legs: sb.buildChainForTargetKm(baseAddr, d === 1 ? 16 : 12, workLocs, null, null, null),
+          start_tank: 0, end_tank: 0 });
+      }
+      prof2.periods = { m_2026_10: per2 };
+      sb.enforceStrictFuelPhysics(prof2, per2);
+      const days2 = per2.days, second = days2[1];
+      const km1 = Number(second.km);
+      const edit = has('routeEditEnd') ? sb.routeEditBegin(prof2) : null;
+      second.legs = sb.buildChainForTargetKm(baseAddr, km1 + 14, workLocs, null, 5, null, true);
+      delete second.routeEdited;
+      const why1 = edit ? sb.routeEditEnd(edit, prof2, per2, 1, false) : 'на странице нет правки с откатом';
+      reg('V922-TIGHT-MANUAL-KEPT', km1 === 12 && why1 === '', { why1, kms: days2.map(x => Number(x.km)) });
+      const lastD = days2[days2.length - 1], kmL = Number(lastD.km);
+      days2.slice(0, -1).forEach(x => { x.routeEdited = true; });
+      const snapF = has('snapshotProfilePeriods') ? sb.snapshotProfilePeriods(prof2) : '';
+      const edit3 = has('routeEditBegin') ? sb.routeEditBegin(prof2) : null;
+      lastD.legs = sb.buildChainForTargetKm(baseAddr, 40, workLocs, null, 6, null, true);
+      delete lastD.routeEdited;
+      const why3 = edit3 ? sb.routeEditEnd(edit3, prof2, per2, days2.length - 1, true) : 'на странице нет правки с откатом';
+      reg('V922-EDIT-CUT-REVERTED', kmL < 15 && snapF !== '' && why3 !== '' && sb.snapshotProfilePeriods(prof2) === snapF && days2[days2.length - 1] === lastD && Number(lastD.km) === kmL,
+        { why3, kmL, kmNow: Number(lastD.km) });
+      // ручной километраж строки (без strict, с ownCut): свой день, обрезанный пересчётом короче 15 км, не применяется;
+      // смена адреса или времени (те же аргументы без ownCut) из-за своего дня не отклоняется
+      const edit4 = has('routeEditBegin') ? sb.routeEditBegin(prof2) : null;
+      lastD.legs = sb.buildChainForTargetKm(baseAddr, 40, workLocs, null, 6, null, true);
+      delete lastD.routeEdited;
+      const why4 = edit4 ? sb.routeEditEnd(edit4, prof2, per2, days2.length - 1, false, true) : 'на странице нет правки с откатом';
+      const kept4 = snapF !== '' && why4 !== '' && sb.snapshotProfilePeriods(prof2) === snapF && Number(lastD.km) === kmL;
+      const edit5 = has('routeEditBegin') ? sb.routeEditBegin(prof2) : null;
+      lastD.legs = sb.buildChainForTargetKm(baseAddr, 40, workLocs, null, 6, null, true);
+      delete lastD.routeEdited;
+      const why5 = edit5 ? sb.routeEditEnd(edit5, prof2, per2, days2.length - 1, false) : 'на странице нет правки с откатом';
+      reg('V922-MANUAL-CUT-REVERTED', kmL < 15 && kept4 && why5 === '' && Number(lastD.km) < 15, { why4, why5, kmL, kmAddr: Number(lastD.km) });
+      if (snapF) sb.restoreProfilePeriods(prof2, snapF);
+      days2.slice(0, -1).forEach(x => { x.routeEdited = false; });
+    }
+    // пользователь удлинил первый день на 60 км (как несколько нажатий «+» в счётчике) — месяц пересчитывается как в программе
+    const first = all[0];
+    first.legs = sb.buildChainForTargetKm(baseAddr, 90, workLocs, null, 5, null, true);
+    delete first.routeEdited;
+    sb.rebalanceMonthAroundEditedDay(prof, per, 0);
+    reg('V922-EDITED-DAY-KEPT', Number(first.km) >= 90 && first.legs.length === 5, { km: first.km, legs: first.legs.length });
+    reg('V922-NEIGHBOURS-KEEP-15', all.slice(1).every(d => Number(d.km) >= 15), all.map(d => d.km).join(' '));
+    reg('V922-CHAIN-OK', chainProblems(all, 8, 72) === 0, chainProblems(all, 8, 72));
+    reg('V922-INTEGRITY-OK', sb.findPeriodIntegrityProblems(prof, per).length === 0, sb.findPeriodIntegrityProblems(prof, per).slice(0, 3));
+    // ручная правка второго дня просторного месяца (→ на 15 км длиннее) — применяется, остальные дни остались не короче 15 км
+    {
+      const sec = all[1];
+      const secKm = Number(sec.km), pb = sb.findPeriodIntegrityProblems(prof, per).length;
+      const editK = has('routeEditEnd') ? sb.routeEditBegin(prof) : null;
+      sec.legs = sb.buildChainForTargetKm(baseAddr, secKm + 15, workLocs, null, 5, null, true);
+      delete sec.routeEdited;
+      const whyK = editK ? sb.routeEditEnd(editK, prof, per, 1, false) : 'на странице нет правки с откатом';
+      reg('V922-EDIT-KEPT', secKm >= 15 && whyK === '' && Number(sec.km) >= secKm + 13 && all.filter(x => x !== sec).every(x => Number(x.km) >= 15) &&
+        sb.findPeriodIntegrityProblems(prof, per).length <= pb, { whyK, kms: all.map(d => d.km) });
+    }
+    // день с ручной правкой маршрута запаса не отдаёт
+    all[1].routeEdited = true;
+    reg('V922-ROOM-SKIPS-MANUAL', roomOf(0) === Math.max(0, Number(all[2].km) - 15), roomOf(0));
+    all[1].routeEdited = false;
+    // просторный месяц, но удлиняем пятый день до 230 км: соседям за заправкой не хватит, дни уйдут короче 15 км, хотя
+    // топливо в этом промежутке не в дефиците, — правка откатывается: месяцы равны снимку, объект дня тот же
+    {
+      const fifth = all[4];
+      const snapR = has('snapshotProfilePeriods') ? sb.snapshotProfilePeriods(prof) : '';
+      const editR = has('routeEditBegin') ? sb.routeEditBegin(prof) : null;
+      fifth.legs = sb.buildChainForTargetKm(baseAddr, 230, workLocs, null, 8, null, true);
+      delete fifth.routeEdited;
+      const whyR = editR ? sb.routeEditEnd(editR, prof, per, 4, true) : 'на странице нет правки с откатом';
+      reg('V922-EDIT-REVERTED', snapR !== '' && whyR !== '' && sb.snapshotProfilePeriods(prof) === snapR && all[4] === fifth, whyR);
+    }
+    // нажатие «Случайный маршрут» целиком, как в программе: за применённой попыткой других попыток не бывает, за отказом —
+    // не больше трёх, после каждого нажатия коротких дней нет. Однажды условие цикла перевернулось: за применённой
+    // попыткой шли ещё две, и нажатие откатывалось из-за последней — кнопки отказывали без причины
+    {
+      const prof3 = mkProf('p922p', 72, 45);
+      const per3 = { title: 'Октябрь 2026', year: 2026, month: 10, startTank: 45, days: [] };
+      for (let d = 1; d <= 12; d++) {
+        const ref = d === 4 ? 30 : 0;
+        per3.days.push({ date: '2026-10-' + String(d).padStart(2, '0'), date_ru: String(d).padStart(2, '0') + '.10.2026', excluded: false, is_fuel_trip: false, routeEdited: false,
+          refueled: ref, azs_addr: ref ? azsAddr : null, azs_time: ref ? '12-30' : null,
+          legs: sb.buildChainForTargetKm(baseAddr, 30, workLocs, ref ? azsAddr : null, null, ref ? '12-30' : null),
+          start_tank: 0, end_tank: 0 });
+      }
+      prof3.periods = { m_2026_10: per3 };
+      sb.enforceStrictFuelPhysics(prof3, per3);
+      const saved = { profiles: ST.profiles, activeProfileId: ST.activeProfileId, currentMonthKey: ST.currentMonthKey, selectedDayIndex: ST.selectedDayIndex,
+        render: sb.renderAllGeneratorViews, autosave: sb.routeChangedAutosave, toast: sb.showToast };
+      let bad = 0, applied = 0, refused = 0, calls = [];
+      if (has('routeEditEnd') && has('setDayRouteLegsCountAndRebalance')) {
+        ST.profiles = [prof3]; ST.activeProfileId = prof3.id; ST.currentMonthKey = 'm_2026_10';
+        // экран и сохранение в песочнице не нужны
+        sb.renderAllGeneratorViews = () => {}; sb.routeChangedAutosave = () => {}; sb.showToast = () => {};
+        sb.document = { getElementById: () => null };
+        const origEnd = sb.routeEditEnd;
+        sb.routeEditEnd = function () { const r = origEnd.apply(this, arguments); calls.push(r); return r; };
+        for (let k = 0; k < 24 && bad === 0; k++) {
+          calls = [];
+          ST.selectedDayIndex = k % 2 ? 5 : 1;
+          try { sb.setDayRouteLegsCountAndRebalance(2 + (k % 6), true); } catch (e) { bad++; break; }
+          const last = calls[calls.length - 1];
+          // применённая попытка — первая и последняя; отказ — до трёх попыток, и все с отказом
+          if (!calls.length || calls.length > 3 || calls.slice(0, -1).some(r => r === '')) bad++;
+          if (last === '') applied++; else refused++;
+          if (per3.days.some(x => !x.excluded && !x.is_fuel_trip && Number(x.km) < 15)) bad++;
+        }
+        sb.routeEditEnd = origEnd;
+      } else bad++;
+      ST.profiles = saved.profiles; ST.activeProfileId = saved.activeProfileId; ST.currentMonthKey = saved.currentMonthKey; ST.selectedDayIndex = saved.selectedDayIndex;
+      sb.renderAllGeneratorViews = saved.render; sb.routeChangedAutosave = saved.autosave; sb.showToast = saved.toast;
+      reg('V922-PRESS-LOOP', bad === 0 && applied >= 12, { bad, applied, refused });
+    }
+  }
 } catch (e) {
   bad++;
   console.log('REGRESSION-V91-HARNESS', e && e.message);
